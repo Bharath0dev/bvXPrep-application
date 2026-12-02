@@ -27,7 +27,8 @@ export function ScopeBadge({ job }: { job: Job }) {
 
 export default function JobCard({ job }: { job: Job }) {
   const isJob = job.post_type === "job";
-  const closed = isJob && jobStatus(job.start_date, job.last_date) === "closed";
+  const cancelled = job.status === "cancelled";
+  const closed = cancelled || (isJob && jobStatus(job.start_date, job.last_date) === "closed");
   return (
     <Link
       href={detailPath(job)}
@@ -39,7 +40,7 @@ export default function JobCard({ job }: { job: Job }) {
     >
       {closed && (
         <span className="absolute right-3 top-3 rounded bg-slate-600 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white">
-          Closed
+          {cancelled ? "Cancelled" : "Closed"}
         </span>
       )}
       <div className="mb-2 flex flex-wrap items-center gap-2 pr-16">

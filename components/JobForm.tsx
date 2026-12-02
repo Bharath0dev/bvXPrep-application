@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { CATEGORIES, STATES } from "@/lib/constants";
 import type { Job } from "@/lib/jobs";
-import { EDUCATION_LEVELS, EMPLOYMENT_TYPES, formatPairs } from "@/lib/jobMeta";
+import { EDUCATION_LEVELS, EMPLOYMENT_TYPES, PUBLISH_LABELS, PUBLISH_STATUSES, type PublishStatus, formatPairs, toISTInput } from "@/lib/jobMeta";
 import { POST_TYPES, POST_TYPE_KEYS, type PostType } from "@/lib/postTypes";
 
 type Action = (prev: string | null, fd: FormData) => Promise<string | null>;
@@ -22,6 +22,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 export default function JobForm({ job, action }: { job?: Job; action: Action }) {
   const [error, formAction, pending] = useActionState(action, null);
   const [postType, setPostType] = useState<PostType>(job?.post_type ?? "job");
+  const [status, setStatus] = useState<PublishStatus>(job?.status ?? "draft");
   const [scope, setScope] = useState(job?.scope ?? "all-india");
   return (
     <form action={formAction} className="space-y-4">
@@ -119,10 +120,28 @@ export default function JobForm({ job, action }: { job?: Job; action: Action }) 
       </Field>
       <Field label={postType === "job" ? "Official apply link" : "Official link"}><input type="url" name="official_link" defaultValue={job?.official_link ?? ""} className={input} /></Field>
       <Field label="Notification PDF link"><input type="url" name="notification_link" defaultValue={job?.notification_link ?? ""} className={input} /></Field>
-      <label className="flex items-center gap-2">
-        <input type="checkbox" name="published" defaultChecked={job?.published ?? true} className="h-4 w-4" />
-        <span>Published (visible on the site)</span>
-      </label>
+      <fieldset className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <legend className="px-1 text-sm font-bold text-slate-700">Publishing</legend>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Status">
+            <select name="status" value={status} onChange={(e) => setStatus(e.target.value as PublishStatus)} className={input}>
+              {PUBLISH_STATUSES.map((k) => <option key={k} value={k}>{PUBLISH_LABELS[k]}</option>)}
+            </select>
+          </Field>
+          {status === "published" && (
+            <Field label="Go live at (IST). Leave blank to publish immediately">
+              <input type="datetime-local" name="publish_at" defaultValue={toISTInput(job?.publish_at ?? null)} className={input} />
+            </Field>
+          )}
+        </div>
+        <p className="text-xs text-slate-600">
+          Draft and Pending review are hidden from visitors. Cancelled posts stay visible with a cancellation notice.
+          {job && " Use Preview to check the page before publishing."}
+        </p>
+        <Field label="Correction / cancellation note (shown publicly on the page)">
+          <textarea name="correction_note" rows={2} defaultValue={job?.correction_note ?? ""} placeholder="e.g. Last date extended to 30 Dec 2026" className={input} />
+        </Field>
+      </fieldset>
       {error && <p className="text-sm text-red-600">{error}</p>}
       <button disabled={pending} className="rounded-lg bg-primary-600 px-6 py-2.5 font-semibold text-white disabled:opacity-60">
         {pending ? "Saving…" : "Save"}

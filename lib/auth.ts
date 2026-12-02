@@ -62,3 +62,6 @@ export async function isAdmin() {
 export async function requireAdmin() {
   if (!(await isAdmin())) redirect("/admin/login");
 }
+
+// Single shared admin login for now, so history records its email.
+export const adminActor = () => process.env.ADMIN_EMAIL?.trim() || "admin";

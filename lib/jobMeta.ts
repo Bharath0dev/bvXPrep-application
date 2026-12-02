@@ -58,3 +58,35 @@ export type JobDetails = {
   extra_dates?: LabelValue[];
   selection?: string[];
 };
+
+export const PUBLISH_STATUSES = ["draft", "pending", "published", "cancelled"] as const;
+export type PublishStatus = (typeof PUBLISH_STATUSES)[number];
+
+export const PUBLISH_LABELS: Record<PublishStatus, string> = {
+  draft: "Draft",
+  pending: "Pending review",
+  published: "Published",
+  cancelled: "Cancelled",
+};
+
+const IST_OFFSET_MS = 330 * 60 * 1000;
+
+// <input type="datetime-local"> values are entered and shown in Indian time.
+export function toISTInput(iso: string | null): string {
+  return iso ? new Date(new Date(iso).getTime() + IST_OFFSET_MS).toISOString().slice(0, 16) : "";
+}
+
+export function fromISTInput(v: string): string | null {
+  const d = v ? new Date(v + ":00+05:30") : null;
+  return d && !Number.isNaN(d.getTime()) ? d.toISOString() : null;
+}
+
+export function formatDateTimeIST(iso: string): string {
+  return new Date(iso).toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit",
+  });
+}
+
+// A published post whose publish_at is still in the future is "scheduled" and not yet public.
+export const isScheduled = (status: PublishStatus, publishAt: string | null) =>
+  status === "published" && !!publishAt && new Date(publishAt).getTime() > Date.now();

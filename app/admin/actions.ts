@@ -1,10 +1,13 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { checkLogin, createSession, destroySession, requireAdmin } from "@/lib/auth";
+import { adminActor, checkLogin, createSession, destroySession, requireAdmin } from "@/lib/auth";
 import { POST_TYPE_KEYS, type PostType } from "@/lib/postTypes";
-import { EDUCATION_LEVELS, EMPLOYMENT_TYPES, type EmploymentType, type JobDetails, parsePairs } from "@/lib/jobMeta";
-import { createJob, deleteJob, deleteJobs, getJobById, type JobInput, updateJob } from "@/lib/jobs";
+import {
+  EDUCATION_LEVELS, EMPLOYMENT_TYPES, PUBLISH_STATUSES, type EmploymentType, type JobDetails, type PublishStatus,
+  fromISTInput, parsePairs,
+} from "@/lib/jobMeta";
+import { createJob, deleteJob, deleteJobs, getJobById, type JobInput, publishVerified, updateJob } from "@/lib/jobs";
 
 export type LoginState = { error: string; email: string } | null;
 
@@ -44,7 +47,13 @@ function parse(f: FormData): JobInput | string {
   if (fee_breakdown.length) details.fee_breakdown = fee_breakdown;
   if (extra_dates.length) details.extra_dates = extra_dates;
   if (selection.length) details.selection = selection;
+  const st = String(f.get("status"));
+  const status: PublishStatus = (PUBLISH_STATUSES as readonly string[]).includes(st) ? (st as PublishStatus) : "draft";
+  const publish_at = status === "published" ? fromISTInput(String(f.get("publish_at") ?? "")) : null;
   return {
+    status,
+    publish_at,
+    correction_note: str(f, "correction_note"),
     employment_type,
     education_levels: f.getAll("education_levels").map(String).filter((e) => (EDUCATION_LEVELS as readonly string[]).includes(e)),
     department: str(f, "department"),
@@ -66,7 +75,6 @@ function parse(f: FormData): JobInput | string {
     how_to_apply: str(f, "how_to_apply"),
     official_link: str(f, "official_link"),
     notification_link: str(f, "notification_link"),
-    published: f.get("published") === "on",
   };
 }
 
@@ -74,27 +82,41 @@ export async function saveJob(id: number | null, _: string | null, formData: For
   await requireAdmin();
   const data = parse(formData);
   if (typeof data === "string") return data;
-  if (id) await updateJob(id, data);
-  else await createJob(data);
+  if (id) await updateJob(id, data, adminActor());
+  else await createJob(data, adminActor());
   redirect("/admin");
 }
 
 export async function removeJob(id: number) {
   await requireAdmin();
   await deleteJob(id);
-  redirect("/admin");
+  redirect("/admin?msg=" + encodeURIComponent("Deleted 1 post"));
 }
 
 export async function bulkDelete(formData: FormData) {
   await requireAdmin();
   const ids = formData.getAll("ids").map(Number).filter(Number.isInteger);
   await deleteJobs(ids);
+  redirect("/admin?msg=" + encodeURIComponent(`Deleted ${ids.length} post${ids.length === 1 ? "" : "s"}`));
+}
+
+// Quick status moves from the list (submit for review, approve, unpublish, cancel).
+export async function setStatus(id: number, status: PublishStatus) {
+  await requireAdmin();
+  if (!(PUBLISH_STATUSES as readonly string[]).includes(status)) return;
+  const job = await getJobById(id);
+  if (job) {
+    // Publishing from a quick action goes live now; a schedule is set in the edit form.
+    await updateJob(id, { ...job, status, publish_at: status === "published" ? null : job.publish_at }, adminActor());
+  }
   redirect("/admin");
 }
 
-export async function togglePublished(id: number) {
+// Bulk approval is limited to pending posts that were individually verified (have a "last verified" date).
+export async function bulkPublish(formData: FormData) {
   await requireAdmin();
-  const job = await getJobById(id);
-  if (job) await updateJob(id, { ...job, published: !job.published });
-  redirect("/admin");
+  const ids = formData.getAll("ids").map(Number).filter(Number.isInteger);
+  const { published, skipped } = await publishVerified(ids, adminActor());
+  const msg = `Published ${published}.` + (skipped ? ` Skipped ${skipped} that are not pending or have no verification date.` : "");
+  redirect("/admin?msg=" + encodeURIComponent(msg));
 }

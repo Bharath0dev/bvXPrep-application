@@ -40,3 +40,31 @@ ALTER TABLE jobs ADD COLUMN IF NOT EXISTS last_verified_at DATE;
 -- vacancy_breakdown, fee_breakdown, extra_dates, selection (see lib/jobMeta.ts JobDetails)
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS details JSONB NOT NULL DEFAULT '{}';
 CREATE INDEX IF NOT EXISTS jobs_education_idx ON jobs USING GIN (education_levels);
+
+-- Publishing workflow. `status` replaces the old `published` boolean (kept only as a deprecated, unused column).
+-- The backfill runs once, when the column is first added, so re-running this file never resets live posts.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'jobs' AND column_name = 'status') THEN
+    ALTER TABLE jobs ADD COLUMN status TEXT NOT NULL DEFAULT 'published'
+      CHECK (status IN ('draft', 'pending', 'published', 'cancelled'));
+    UPDATE jobs SET status = 'draft' WHERE published = FALSE;
+  END IF;
+END $$;
+ALTER TABLE jobs ALTER COLUMN published DROP NOT NULL;
+ALTER TABLE jobs ALTER COLUMN published DROP DEFAULT;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS publish_at TIMESTAMPTZ;       -- future value = scheduled
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS correction_note TEXT;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS corrected_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS jobs_status_idx ON jobs (status, publish_at, created_at DESC);
+
+-- Who changed what. `changes` maps field -> {from, to}.
+CREATE TABLE IF NOT EXISTS job_history (
+  id      SERIAL PRIMARY KEY,
+  job_id  INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+  at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  actor   TEXT NOT NULL,
+  action  TEXT NOT NULL CHECK (action IN ('created', 'updated')),
+  changes JSONB NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS job_history_job_idx ON job_history (job_id, at DESC);
