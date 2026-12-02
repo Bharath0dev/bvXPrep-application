@@ -1,5 +1,6 @@
 import { pool } from "./db";
 import type { PostType } from "./postTypes";
+import { CLOSING_SOON_DAYS, type EmploymentType, type JobDetails, type JobStatus, daysBetween, todayIST } from "./jobMeta";
 
 export type Job = {
   id: number;
@@ -22,6 +23,14 @@ export type Job = {
   how_to_apply: string | null;
   official_link: string | null;
   notification_link: string | null;
+  department: string | null;
+  employment_type: EmploymentType;
+  education_levels: string[];
+  notification_no: string | null;
+  notification_date: string | null;
+  exam_date: string | null;
+  last_verified_at: string | null;
+  details: JobDetails;
   published: boolean;
   created_at: string;
   updated_at: string;
@@ -35,6 +44,11 @@ export type JobFilters = {
   state?: string;
   q?: string;
   category?: string;
+  department?: string;
+  education?: string;
+  employmentType?: string;
+  status?: JobStatus;
+  sort?: "latest" | "deadline";
   includeDrafts?: boolean;
   limit?: number;
   offset?: number;
@@ -62,6 +76,21 @@ function buildWhere(f: JobFilters) {
   if (f.state) add("state = ?", f.state);
   if (f.excludeState) add("state <> ?", f.excludeState);
   if (f.category) add("category = ?", f.category);
+  if (f.department) add("department = ?", f.department);
+  if (f.education) add("? = ANY(education_levels)", f.education);
+  if (f.employmentType) add("employment_type = ?", f.employmentType);
+  if (f.status) {
+    params.push(todayIST());
+    const t = `$${params.length}::date`;
+    where.push(
+      {
+        upcoming: `start_date > ${t}`,
+        open: `(start_date IS NULL OR start_date <= ${t}) AND last_date > ${t} + ${CLOSING_SOON_DAYS}`,
+        "closing-soon": `(start_date IS NULL OR start_date <= ${t}) AND last_date BETWEEN ${t} AND ${t} + ${CLOSING_SOON_DAYS}`,
+        closed: `last_date < ${t} AND (start_date IS NULL OR start_date <= ${t})`,
+      }[f.status],
+    );
+  }
   if (f.q) {
     params.push(`%${f.q}%`);
     where.push(`(title ILIKE $${params.length} OR organization ILIKE $${params.length})`);
@@ -72,8 +101,15 @@ function buildWhere(f: JobFilters) {
 export async function listJobs(f: JobFilters = {}): Promise<Job[]> {
   const { clause, params } = buildWhere(f);
   params.push(f.limit ?? 100, f.offset ?? 0);
+  const limitIdx = params.length - 1;
+  // Deadline sort: open deadlines first (soonest first), then undated and closed ones.
+  let order = "created_at DESC";
+  if (f.sort === "deadline") {
+    params.push(todayIST());
+    order = `(last_date IS NULL OR last_date < $${params.length}::date), last_date ASC, created_at DESC`;
+  }
   const { rows } = await pool.query<Job>(
-    `SELECT * FROM jobs ${clause} ORDER BY created_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    `SELECT * FROM jobs ${clause} ORDER BY ${order} LIMIT $${limitIdx} OFFSET $${limitIdx + 1}`,
     params,
   );
   return rows;
@@ -101,7 +137,8 @@ export async function getJobById(id: number) {
 const COLS = [
   "post_type", "title", "organization", "scope", "state", "category", "qualification", "vacancies", "salary",
   "age_limit", "fee", "start_date", "last_date", "summary", "key_points", "how_to_apply",
-  "official_link", "notification_link", "published",
+  "official_link", "notification_link", "department", "employment_type", "education_levels", "notification_no",
+  "notification_date", "exam_date", "last_verified_at", "details", "published",
 ] as const;
 
 export async function createJob(input: JobInput) {
@@ -133,9 +170,27 @@ export async function deleteJobs(ids: number[]) {
 }
 
 export function daysLeft(last: string | null): number | null {
-  if (!last) return null;
-  const end = new Date(last + "T23:59:59");
-  return Math.ceil((end.getTime() - Date.now()) / 86400000);
+  return last ? daysBetween(todayIST(), last) : null;
+}
+
+export async function listDepartments(postType?: PostType): Promise<string[]> {
+  const { rows } = await pool.query<{ department: string }>(
+    `SELECT DISTINCT department FROM jobs WHERE published = TRUE AND department IS NOT NULL
+     ${postType ? "AND post_type = $1" : ""} ORDER BY department`,
+    postType ? [postType] : [],
+  );
+  return rows.map((r) => r.department);
+}
+
+// Same organisation first, then same category and type, until recruitments link posts explicitly.
+export async function listRelated(job: Job, limit = 4): Promise<Job[]> {
+  const { rows } = await pool.query<Job>(
+    `SELECT * FROM jobs WHERE published = TRUE AND id <> $1
+       AND (organization = $2 OR (category = $3 AND post_type = $4))
+     ORDER BY (organization = $2) DESC, created_at DESC LIMIT $5`,
+    [job.id, job.organization, job.category, job.post_type, limit],
+  );
+  return rows;
 }
 
 export function formatDate(d: string | null) {

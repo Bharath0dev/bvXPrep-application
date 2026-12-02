@@ -5,7 +5,8 @@ Government job alerts built with Next.js and Neon Postgres. Covers All India and
 ## What's in it
 - Four post types: Jobs, Admit Cards, Results, Answer Keys
 - Listings per type and scope, e.g. `/jobs`, `/all-india-jobs`, `/telangana-results`, with search, category filter and pagination
-- Detail pages at `/{type}/{slug}` (e.g. `/jobs/ssc-cgl-2026-notification`)
+- Job filters: status (upcoming/open/closing soon/closed, computed from dates in IST), qualification, department, employment type, and deadline sort
+- Detail pages at `/{type}/{slug}` (e.g. `/jobs/ssc-cgl-2026-notification`) with sections for overview, dates, vacancies, eligibility, salary/fee, selection, verification and related posts; missing data shows "Not specified in official notification"; canonical URL and `JobPosting` JSON-LD included
 - Admin at `/admin`: login, create/edit, publish toggle, delete, bulk delete
 - Static pages (About, Contact, Privacy, Disclaimer), `robots.txt`, dynamic sitemap
 - `/practice` is a placeholder (coming soon)

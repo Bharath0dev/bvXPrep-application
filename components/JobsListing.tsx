@@ -1,13 +1,20 @@
 import Link from "next/link";
 import JobCard from "@/components/JobCard";
 import Pagination from "@/components/Pagination";
-import { countJobs, listJobs, type JobFilters } from "@/lib/jobs";
+import { countJobs, listDepartments, listJobs, type JobFilters } from "@/lib/jobs";
+import { EDUCATION_LEVELS, EMPLOYMENT_TYPES, STATUS_LABELS, type JobStatus } from "@/lib/jobMeta";
 import { CATEGORIES, STATES } from "@/lib/constants";
 import { POST_TYPES, POST_TYPE_KEYS, SCOPES, listingPath, listingTitle, type PostType, type Scope } from "@/lib/postTypes";
 
 const PER_PAGE = 20;
 
-export type ListingSearchParams = { state?: string; q?: string; category?: string; page?: string };
+export type ListingSearchParams = {
+  state?: string; q?: string; category?: string; page?: string;
+  status?: string; education?: string; department?: string; employment?: string; sort?: string;
+};
+
+const pick = <T extends string>(v: string | undefined, allowed: readonly T[]): T | undefined =>
+  allowed.includes(v as T) ? (v as T) : undefined;
 
 const field = "rounded-lg border border-slate-300 bg-white px-3 py-2 shadow-sm";
 
@@ -19,6 +26,7 @@ export default async function JobsListing({
   sp: ListingSearchParams;
 }) {
   const basePath = listingPath(postType, scope);
+  const isJob = postType === "job";
   const showStateFilter = scope === "all";
   const filters: JobFilters = {
     postType,
@@ -26,11 +34,19 @@ export default async function JobsListing({
     state: scope === "telangana" ? "Telangana" : showStateFilter ? sp.state || undefined : undefined,
     q: sp.q || undefined,
     category: sp.category || undefined,
+    ...(isJob && {
+      status: pick(sp.status, Object.keys(STATUS_LABELS) as JobStatus[]),
+      education: pick(sp.education, EDUCATION_LEVELS),
+      employmentType: pick(sp.employment, Object.keys(EMPLOYMENT_TYPES)),
+      department: sp.department || undefined,
+    }),
   };
+  const sort = pick(sp.sort, ["latest", "deadline"] as const);
+  const departments = isJob ? await listDepartments("job") : [];
   const total = await countJobs(filters);
   const totalPages = Math.max(1, Math.ceil(total / PER_PAGE));
   const page = Math.min(Math.max(1, Number(sp.page) || 1), totalPages);
-  const jobs = await listJobs({ ...filters, limit: PER_PAGE, offset: (page - 1) * PER_PAGE });
+  const jobs = await listJobs({ ...filters, sort, limit: PER_PAGE, offset: (page - 1) * PER_PAGE });
   const heading = showStateFilter && sp.state ? `${sp.state} ${POST_TYPES[postType].plural}` : listingTitle(postType, scope);
 
   return (
@@ -71,18 +87,44 @@ export default async function JobsListing({
         ))}
       </div>
 
-      <form action={basePath} className="mb-6 grid gap-2 sm:grid-cols-[1fr_auto_auto_auto]">
-        <input name="q" defaultValue={sp.q} placeholder="Search by name or organisation" className={field} />
+      <form action={basePath} className="mb-6 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <input name="q" defaultValue={sp.q} placeholder="Search by name or organisation" className={`${field} sm:col-span-2`} />
         {showStateFilter && (
-          <select name="state" defaultValue={sp.state ?? ""} className={field}>
+          <select name="state" defaultValue={sp.state ?? ""} className={field} aria-label="State">
             <option value="">All states</option>
             {STATES.map((s) => <option key={s}>{s}</option>)}
           </select>
         )}
-        <select name="category" defaultValue={sp.category ?? ""} className={field}>
+        <select name="category" defaultValue={sp.category ?? ""} className={field} aria-label="Category">
           <option value="">All categories</option>
           {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
         </select>
+        {isJob && (
+          <>
+            <select name="status" defaultValue={sp.status ?? ""} className={field} aria-label="Status">
+              <option value="">Any status</option>
+              {Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            <select name="education" defaultValue={sp.education ?? ""} className={field} aria-label="Qualification">
+              <option value="">Any qualification</option>
+              {EDUCATION_LEVELS.map((e) => <option key={e}>{e}</option>)}
+            </select>
+            <select name="employment" defaultValue={sp.employment ?? ""} className={field} aria-label="Employment type">
+              <option value="">Any employment type</option>
+              {Object.entries(EMPLOYMENT_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            {departments.length > 0 && (
+              <select name="department" defaultValue={sp.department ?? ""} className={field} aria-label="Department">
+                <option value="">All departments</option>
+                {departments.map((d) => <option key={d}>{d}</option>)}
+              </select>
+            )}
+            <select name="sort" defaultValue={sort ?? "latest"} className={field} aria-label="Sort by">
+              <option value="latest">Newest first</option>
+              <option value="deadline">Closing soonest</option>
+            </select>
+          </>
+        )}
         <button className="rounded-lg bg-indigo-600 px-5 py-2 font-semibold text-white hover:bg-indigo-700">Filter</button>
       </form>
 
@@ -96,7 +138,10 @@ export default async function JobsListing({
           <div className="grid gap-4 sm:grid-cols-2">{jobs.map((j) => <JobCard key={j.id} job={j} />)}</div>
           <Pagination
             page={page} totalPages={totalPages} basePath={basePath}
-            params={{ state: showStateFilter ? sp.state : undefined, q: sp.q, category: sp.category }}
+            params={{
+              state: showStateFilter ? sp.state : undefined, q: sp.q, category: sp.category,
+              ...(isJob && { status: sp.status, education: sp.education, employment: sp.employment, department: sp.department, sort: sp.sort }),
+            }}
           />
         </>
       )}

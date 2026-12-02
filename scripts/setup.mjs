@@ -43,6 +43,29 @@ if (process.argv.includes("--seed")) {
       [slug, pt, title, org, scope, state, cat, date, summary, link],
     );
   }
+  // Sample values for the richer job fields (only fills sample rows that have none yet).
+  const rich = [
+    ["junior-assistant-recruitment-2026", "Revenue", "regular", ["Graduate"], "TSPSC/2026/04", {
+      vacancy_breakdown: [{ label: "General", value: "620" }, { label: "SC", value: "190" }, { label: "ST", value: "110" }, { label: "BC", value: "280" }],
+      fee_breakdown: [{ label: "General", value: "₹200" }, { label: "SC/ST/PH", value: "Nil" }],
+      extra_dates: [{ label: "Fee payment last date", value: new Date(d(22)).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) }],
+      selection: ["Written exam", "Document verification"],
+    }],
+    ["constable-civil-recruitment", "Police", "regular", ["12th"], "TGPRB/2026/01", {
+      selection: ["Physical measurement test", "Written exam"],
+    }],
+    ["ssc-cgl-2026-notification", "Central ministries", "regular", ["Graduate"], "SSC/CGL/2026", {
+      vacancy_breakdown: [{ label: "Group B", value: "5,200" }, { label: "Group C", value: "9,382" }],
+      selection: ["Tier 1 computer-based exam", "Tier 2 computer-based exam"],
+    }],
+  ];
+  for (const [slug, dept, et, edu, no, details] of rich) {
+    await client.query(
+      `UPDATE jobs SET department=$2, employment_type=$3, education_levels=$4, notification_no=$5,
+         details=$6, last_verified_at=CURRENT_DATE WHERE slug=$1 AND department IS NULL`,
+      [slug, dept, et, edu, no, JSON.stringify(details)],
+    );
+  }
   console.log("Seeded sample jobs");
 }
 await client.end();

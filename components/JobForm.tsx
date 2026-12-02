@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { CATEGORIES, STATES } from "@/lib/constants";
 import type { Job } from "@/lib/jobs";
+import { EDUCATION_LEVELS, EMPLOYMENT_TYPES, formatPairs } from "@/lib/jobMeta";
 import { POST_TYPES, POST_TYPE_KEYS, type PostType } from "@/lib/postTypes";
 
 type Action = (prev: string | null, fd: FormData) => Promise<string | null>;
@@ -51,6 +52,30 @@ export default function JobForm({ job, action }: { job?: Job; action: Action }) 
           </select>
         </Field>
       </div>
+      {postType === "job" && (
+        <>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label="Department / post group"><input name="department" defaultValue={job?.department ?? ""} className={input} /></Field>
+            <Field label="Notification / advt. no."><input name="notification_no" defaultValue={job?.notification_no ?? ""} className={input} /></Field>
+            <Field label="Employment type">
+              <select name="employment_type" defaultValue={job?.employment_type ?? "regular"} className={input}>
+                {Object.entries(EMPLOYMENT_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+            </Field>
+          </div>
+          <fieldset>
+            <legend className="mb-1 text-sm font-medium text-slate-700">Education levels accepted</legend>
+            <div className="flex flex-wrap gap-x-5 gap-y-1">
+              {EDUCATION_LEVELS.map((e) => (
+                <label key={e} className="flex items-center gap-1.5">
+                  <input type="checkbox" name="education_levels" value={e} defaultChecked={job?.education_levels.includes(e)} className="h-4 w-4" />
+                  {e}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </>
+      )}
       <Field label="Short summary * (2–3 lines)">
         <textarea name="summary" required rows={3} defaultValue={job?.summary} className={input} />
       </Field>
@@ -65,6 +90,27 @@ export default function JobForm({ job, action }: { job?: Job; action: Action }) 
           <Field label={POST_TYPES[postType].dateLabel}><input type="date" name="last_date" defaultValue={job?.last_date ?? ""} className={input} /></Field>
         </div>
       </div>
+      {postType === "job" && (
+        <>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label="Notification date"><input type="date" name="notification_date" defaultValue={job?.notification_date ?? ""} className={input} /></Field>
+            <Field label="Exam date"><input type="date" name="exam_date" defaultValue={job?.exam_date ?? ""} className={input} /></Field>
+            <Field label="Last verified on"><input type="date" name="last_verified_at" defaultValue={job?.last_verified_at ?? ""} className={input} /></Field>
+          </div>
+          <Field label="Other dates (one per line, “Label: date”)">
+            <textarea name="extra_dates" rows={3} defaultValue={formatPairs(job?.details?.extra_dates)} placeholder="Fee payment last date: 25 Jan 2027" className={input} />
+          </Field>
+          <Field label="Vacancy breakdown (one per line, “Post or category: count”)">
+            <textarea name="vacancy_breakdown" rows={3} defaultValue={formatPairs(job?.details?.vacancy_breakdown)} placeholder="General: 500" className={input} />
+          </Field>
+          <Field label="Fee breakdown (one per line, “Category: amount”)">
+            <textarea name="fee_breakdown" rows={3} defaultValue={formatPairs(job?.details?.fee_breakdown)} placeholder="SC/ST/Women: Nil" className={input} />
+          </Field>
+          <Field label="Selection process (one stage per line)">
+            <textarea name="selection" rows={3} defaultValue={job?.details?.selection?.join("\n")} className={input} />
+          </Field>
+        </>
+      )}
       <Field label="Key points (one per line)">
         <textarea name="key_points" rows={4} defaultValue={job?.key_points.join("\n")} className={input} />
       </Field>

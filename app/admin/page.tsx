@@ -1,6 +1,7 @@
 import AdminJobTable from "@/components/AdminJobTable";
 import { requireAdmin } from "@/lib/auth";
-import { daysLeft, formatDate, listJobs } from "@/lib/jobs";
+import { formatDate, listJobs } from "@/lib/jobs";
+import { jobStatus } from "@/lib/jobMeta";
 import { POST_TYPES, detailPath } from "@/lib/postTypes";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ export default async function AdminHome() {
     type: `${POST_TYPES[j.post_type].label} · ${j.scope === "all-india" ? "All India" : (j.state ?? "State")}`,
     lastDate: formatDate(j.last_date),
     published: j.published,
-    closed: j.post_type === "job" && (daysLeft(j.last_date) ?? 0) < 0,
+    closed: j.post_type === "job" && jobStatus(j.start_date, j.last_date) === "closed",
   }));
   return (
     <>

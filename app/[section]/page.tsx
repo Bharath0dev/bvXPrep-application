@@ -10,7 +10,7 @@ function keep(sp: ListingSearchParams) {
   const q = new URLSearchParams();
   if (sp.q) q.set("q", sp.q);
   if (sp.category) q.set("category", sp.category);
-  if (sp.page) q.set("page", sp.page);
+  for (const k of ["status", "education", "employment", "department", "sort", "page"] as const) if (sp[k]) q.set(k, sp[k]);
   const s = q.toString();
   return s ? `?${s}` : "";
 }
