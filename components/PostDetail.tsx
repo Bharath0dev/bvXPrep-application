@@ -2,9 +2,10 @@ import Link from "next/link";
 import JobCard, { DeadlineBadge } from "@/components/JobCard";
 import { SITE_NAME, SITE_URL } from "@/lib/constants";
 import {
-  EMPLOYMENT_TYPES, PUBLISH_LABELS, STATUS_LABELS, formatDateTimeIST, isScheduled, jobStatus, type LabelValue,
+  EMPLOYMENT_TYPES, PUBLISH_LABELS, STATUS_LABELS, formatDateTimeIST, isScheduled, istDate, jobStatus, type LabelValue,
 } from "@/lib/jobMeta";
-import { type Job, formatDate, listRelated } from "@/lib/jobs";
+import RecruitmentTimeline from "@/components/RecruitmentTimeline";
+import { type Job, formatDate, getRecruitmentById, listRecruitmentPosts, listRelated, listUpdates } from "@/lib/jobs";
 import { POST_TYPES, detailPath, listingPath } from "@/lib/postTypes";
 
 const NOT_SPECIFIED = "Not specified in official notification";
@@ -76,7 +77,12 @@ export default async function PostDetail({ job, preview = false }: { job: Job; p
   const cancelled = job.status === "cancelled";
   const closed = isJob && status === "closed";
   const d = job.details ?? {};
-  const related = await listRelated(job);
+  const [related, updates, recruitment] = await Promise.all([
+    listRelated(job),
+    listUpdates(job.id),
+    job.recruitment_id ? getRecruitmentById(job.recruitment_id) : null,
+  ]);
+  const posts = recruitment ? await listRecruitmentPosts(recruitment.id, preview) : [];
   const ld = jobPostingJsonLd(job);
   const overview: [string, string | null][] = isJob
     ? [
@@ -126,7 +132,7 @@ export default async function PostDetail({ job, preview = false }: { job: Job; p
       )}
       {!cancelled && job.correction_note && (
         <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900">
-          <b>Correction{job.corrected_at ? ` (${formatDate(job.corrected_at.slice(0, 10))})` : ""}:</b> {job.correction_note}
+          <b>Correction{job.corrected_at ? ` (${formatDate(istDate(job.corrected_at))})` : ""}:</b> {job.correction_note}
         </div>
       )}
       {closed && !cancelled && (
@@ -151,6 +157,8 @@ export default async function PostDetail({ job, preview = false }: { job: Job; p
           </a>
         )}
       </div>
+
+      {recruitment && posts.length > 0 && <RecruitmentTimeline recruitment={recruitment} posts={posts} currentId={job.id} />}
 
       <Section title="Overview">
         <Facts rows={overview} />
@@ -212,6 +220,22 @@ export default async function PostDetail({ job, preview = false }: { job: Job; p
           <ol className="list-decimal space-y-1 pl-5 text-slate-700">
             {job.how_to_apply.split("\n").filter(Boolean).map((s, i) => <li key={i}>{s}</li>)}
           </ol>
+        </Section>
+      )}
+
+      {updates.length > 0 && (
+        <Section title="Updates and corrections">
+          <ul className="space-y-2">
+            {updates.map((u) => (
+              <li key={u.id} className="rounded-xl border border-slate-200 bg-white p-3 text-sm shadow-sm">
+                <span className="mr-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                  {u.kind === "deadline" ? "Deadline" : "Correction"}
+                </span>
+                <time dateTime={u.created_at} className="text-slate-500">{formatDate(istDate(u.created_at))}</time>
+                <p className="mt-1 text-slate-800">{u.note}</p>
+              </li>
+            ))}
+          </ul>
         </Section>
       )}
 

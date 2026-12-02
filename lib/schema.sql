@@ -68,3 +68,24 @@ CREATE TABLE IF NOT EXISTS job_history (
   changes JSONB NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS job_history_job_idx ON job_history (job_id, at DESC);
+
+-- Recruitment grouping: one identity (e.g. "SSC CGL 2026") linking its job, admit card, answer key and result.
+CREATE TABLE IF NOT EXISTS recruitments (
+  id           SERIAL PRIMARY KEY,
+  slug         TEXT UNIQUE NOT NULL,
+  name         TEXT NOT NULL,
+  organization TEXT NOT NULL,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS recruitment_id INTEGER REFERENCES recruitments(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS jobs_recruitment_idx ON jobs (recruitment_id);
+
+-- Public log of corrections and deadline changes shown on a post (added automatically on edits).
+CREATE TABLE IF NOT EXISTS notification_updates (
+  id         SERIAL PRIMARY KEY,
+  job_id     INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+  kind       TEXT NOT NULL CHECK (kind IN ('correction', 'deadline')),
+  note       TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS notification_updates_job_idx ON notification_updates (job_id, created_at DESC);

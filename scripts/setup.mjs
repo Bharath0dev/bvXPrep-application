@@ -66,6 +66,22 @@ if (process.argv.includes("--seed")) {
       [slug, dept, et, edu, no, JSON.stringify(details)],
     );
   }
+  // Group the sample posts into recruitments (only links posts that are not linked yet).
+  const groups = [
+    ["TSPSC Junior Assistant 2026", "TSPSC", ["junior-assistant-recruitment-2026", "tspsc-junior-assistant-admit-card-2026"]],
+    ["TG Police Constable 2026", "TG Police Recruitment Board", ["constable-civil-recruitment", "tg-police-constable-preliminary-result"]],
+    ["SSC CGL 2026", "Staff Selection Commission", ["ssc-cgl-2026-notification", "ssc-cgl-tier-1-admit-card"]],
+    ["IBPS Clerk 2026", "IBPS", ["ibps-clerk-recruitment", "ibps-clerk-prelims-result"]],
+    ["RRB NTPC 2026", "Railway Recruitment Boards", ["rrb-ntpc-graduate-posts", "rrb-ntpc-cbt-1-answer-key"]],
+  ];
+  for (const [name, org, slugs] of groups) {
+    const rslug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    await client.query("INSERT INTO recruitments (slug,name,organization) VALUES ($1,$2,$3) ON CONFLICT (slug) DO NOTHING", [rslug, name, org]);
+    await client.query(
+      "UPDATE jobs SET recruitment_id = (SELECT id FROM recruitments WHERE slug = $1) WHERE slug = ANY($2) AND recruitment_id IS NULL",
+      [rslug, slugs],
+    );
+  }
   console.log("Seeded sample jobs");
 }
 await client.end();

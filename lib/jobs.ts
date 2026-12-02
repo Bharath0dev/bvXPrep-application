@@ -36,11 +36,16 @@ export type Job = {
   publish_at: string | null;
   correction_note: string | null;
   corrected_at: string | null;
+  recruitment_id: number | null;
   created_at: string;
   updated_at: string;
 };
 
 export type JobInput = Omit<Job, "id" | "created_at" | "updated_at" | "slug" | "corrected_at"> & { slug?: string };
+
+export type NotificationUpdate = { id: number; kind: "correction" | "deadline"; note: string; created_at: string };
+
+export type Recruitment = { id: number; slug: string; name: string; organization: string; created_at: string };
 
 export type HistoryEntry = {
   id: number;
@@ -159,7 +164,7 @@ const COLS = [
   "post_type", "title", "organization", "scope", "state", "category", "qualification", "vacancies", "salary",
   "age_limit", "fee", "start_date", "last_date", "summary", "key_points", "how_to_apply",
   "official_link", "notification_link", "department", "employment_type", "education_levels", "notification_no",
-  "notification_date", "exam_date", "last_verified_at", "details", "status", "publish_at", "correction_note", "corrected_at",
+  "notification_date", "exam_date", "last_verified_at", "details", "status", "publish_at", "correction_note", "corrected_at", "recruitment_id",
 ] as const;
 
 type Row = JobInput & { corrected_at: string | null };
@@ -212,6 +217,8 @@ export async function createJob(input: JobInput, actor: string) {
       [slug, ...COLS.map((k) => row[k])],
     );
     await c.query("INSERT INTO job_history (job_id, actor, action) VALUES ($1, $2, 'created')", [rows[0].id, actor]);
+    if (row.correction_note)
+      await c.query("INSERT INTO notification_updates (job_id, kind, note) VALUES ($1, 'correction', $2)", [rows[0].id, row.correction_note]);
     return rows[0];
   });
 }
@@ -221,13 +228,29 @@ export async function updateJob(id: number, input: JobInput, actor: string) {
   return inTx(async (c) => {
     const { rows } = await c.query<Job>("SELECT * FROM jobs WHERE id = $1 FOR UPDATE", [id]);
     if (!rows[0]) return false;
-    const row = withCorrection(input, rows[0]);
-    const changes = diff(rows[0], row);
+    const old = rows[0];
+    const row = withCorrection(input, old);
+    const changes = diff(old, row);
     if (Object.keys(changes).length === 0) return false;
     await c.query(
       `UPDATE jobs SET ${COLS.map((k, i) => `${k} = $${i + 2}`).join(",")}, updated_at = now() WHERE id = $1`,
       [id, ...COLS.map((k) => row[k])],
     );
+    // Public log: a new correction note, or a changed last date on a post that is already live.
+    const updates: { kind: NotificationUpdate["kind"]; note: string }[] = [];
+    if (row.correction_note && row.correction_note !== old.correction_note) updates.push({ kind: "correction", note: row.correction_note });
+    if (old.status === "published" && old.last_date && row.last_date && old.last_date !== row.last_date)
+      updates.push({ kind: "deadline", note: `Last date changed from ${formatDate(old.last_date)} to ${formatDate(row.last_date)}.` });
+    for (const u of updates)
+      await c.query("INSERT INTO notification_updates (job_id, kind, note) VALUES ($1, $2, $3)", [id, u.kind, u.note]);
+    if (changes.recruitment_id) {
+      const names = await c.query<{ id: number; name: string }>("SELECT id, name FROM recruitments WHERE id = ANY($1::int[])", [
+        [changes.recruitment_id.from, changes.recruitment_id.to].filter((x) => x != null),
+      ]);
+      const nm = (v: unknown) => names.rows.find((r) => r.id === v)?.name ?? null;
+      changes.recruitment = { from: nm(changes.recruitment_id.from), to: nm(changes.recruitment_id.to) };
+      delete changes.recruitment_id;
+    }
     await c.query("INSERT INTO job_history (job_id, actor, action, changes) VALUES ($1, $2, 'updated', $3)", [id, actor, JSON.stringify(changes)]);
     return true;
   });
@@ -293,13 +316,81 @@ export async function listDepartments(postType?: PostType): Promise<string[]> {
   return rows.map((r) => r.department);
 }
 
-// Same organisation first, then same category and type, until recruitments link posts explicitly.
+// Posts from the same recruitment are shown in its timeline, so related ones come from elsewhere:
+// same organisation first, then same category and type.
 export async function listRelated(job: Job, limit = 4): Promise<Job[]> {
   const { rows } = await pool.query<Job>(
     `SELECT * FROM jobs WHERE ${PUBLIC_SQL} AND id <> $1
+       AND (recruitment_id IS NULL OR recruitment_id IS DISTINCT FROM $6)
        AND (organization = $2 OR (category = $3 AND post_type = $4))
      ORDER BY (organization = $2) DESC, created_at DESC LIMIT $5`,
-    [job.id, job.organization, job.category, job.post_type, limit],
+    [job.id, job.organization, job.category, job.post_type, limit, job.recruitment_id],
+  );
+  return rows;
+}
+
+function slugBase(s: string) {
+  return slugify(s) || "recruitment";
+}
+
+/** Finds a recruitment by name (case-insensitive) or creates it. */
+export async function findOrCreateRecruitment(name: string, organization: string): Promise<number> {
+  const found = await pool.query<{ id: number }>("SELECT id FROM recruitments WHERE lower(name) = lower($1) LIMIT 1", [name]);
+  if (found.rows[0]) return found.rows[0].id;
+  const base = slugBase(name);
+  for (const slug of [base, `${base}-${Date.now().toString(36)}`]) {
+    const { rows } = await pool.query<{ id: number }>(
+      "INSERT INTO recruitments (slug, name, organization) VALUES ($1, $2, $3) ON CONFLICT (slug) DO NOTHING RETURNING id",
+      [slug, name, organization],
+    );
+    if (rows[0]) return rows[0].id;
+  }
+  throw new Error("Could not create recruitment");
+}
+
+export async function getRecruitmentBySlug(slug: string) {
+  const { rows } = await pool.query<Recruitment>("SELECT * FROM recruitments WHERE slug = $1", [slug]);
+  return rows[0] ?? null;
+}
+
+export async function getRecruitmentById(id: number) {
+  const { rows } = await pool.query<Recruitment>("SELECT * FROM recruitments WHERE id = $1", [id]);
+  return rows[0] ?? null;
+}
+
+/** Posts in a recruitment, oldest first. Public by default; the admin preview includes drafts. */
+export async function listRecruitmentPosts(recruitmentId: number, includeDrafts = false): Promise<Job[]> {
+  const { rows } = await pool.query<Job>(
+    `SELECT * FROM jobs WHERE recruitment_id = $1 ${includeDrafts ? "" : `AND ${PUBLIC_SQL}`} ORDER BY created_at, id`,
+    [recruitmentId],
+  );
+  return rows;
+}
+
+export type RecruitmentRow = Recruitment & { posts: number; live_posts: number };
+
+export async function listRecruitments(): Promise<RecruitmentRow[]> {
+  const { rows } = await pool.query<RecruitmentRow & { posts: string; live_posts: string }>(
+    `SELECT r.*, count(j.id) AS posts, count(j.id) FILTER (WHERE ${PUBLIC_SQL.replace(/\b(status|publish_at)\b/g, "j.$1")}) AS live_posts
+     FROM recruitments r LEFT JOIN jobs j ON j.recruitment_id = r.id
+     GROUP BY r.id ORDER BY r.created_at DESC`,
+  );
+  return rows.map((r) => ({ ...r, posts: Number(r.posts), live_posts: Number(r.live_posts) }));
+}
+
+export async function renameRecruitment(id: number, name: string, organization: string) {
+  await pool.query("UPDATE recruitments SET name = $2, organization = $3 WHERE id = $1", [id, name, organization]);
+}
+
+/** Posts stay; they just lose their link. */
+export async function deleteRecruitment(id: number) {
+  await pool.query("DELETE FROM recruitments WHERE id = $1", [id]);
+}
+
+export async function listUpdates(jobId: number): Promise<NotificationUpdate[]> {
+  const { rows } = await pool.query<NotificationUpdate>(
+    "SELECT id, kind, note, created_at FROM notification_updates WHERE job_id = $1 ORDER BY created_at DESC, id DESC",
+    [jobId],
   );
   return rows;
 }

@@ -7,7 +7,7 @@ const LABELS: Record<string, string> = {
   official_link: "Official link", notification_link: "Notification PDF", employment_type: "Employment type",
   education_levels: "Education levels", notification_no: "Notification no.", notification_date: "Notification date",
   exam_date: "Exam date", last_verified_at: "Last verified", publish_at: "Go live at", correction_note: "Correction note",
-  corrected_at: "Corrected at",
+  corrected_at: "Corrected at", recruitment: "Recruitment",
 };
 const label = (k: string) => LABELS[k] ?? k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, " ");
 

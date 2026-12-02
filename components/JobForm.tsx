@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { CATEGORIES, STATES } from "@/lib/constants";
-import type { Job } from "@/lib/jobs";
+import type { Job, Recruitment } from "@/lib/jobs";
 import { EDUCATION_LEVELS, EMPLOYMENT_TYPES, PUBLISH_LABELS, PUBLISH_STATUSES, type PublishStatus, formatPairs, toISTInput } from "@/lib/jobMeta";
 import { POST_TYPES, POST_TYPE_KEYS, type PostType } from "@/lib/postTypes";
 
@@ -19,10 +19,11 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-export default function JobForm({ job, action }: { job?: Job; action: Action }) {
+export default function JobForm({ job, action, recruitments = [] }: { job?: Job; action: Action; recruitments?: Recruitment[] }) {
   const [error, formAction, pending] = useActionState(action, null);
   const [postType, setPostType] = useState<PostType>(job?.post_type ?? "job");
   const [status, setStatus] = useState<PublishStatus>(job?.status ?? "draft");
+  const [org, setOrg] = useState(job?.organization ?? "");
   const [scope, setScope] = useState(job?.scope ?? "all-india");
   return (
     <form action={formAction} className="space-y-4">
@@ -32,7 +33,21 @@ export default function JobForm({ job, action }: { job?: Job; action: Action }) 
         </select>
       </Field>
       <Field label="Title *"><input name="title" required defaultValue={job?.title} className={input} /></Field>
-      <Field label="Organisation *"><input name="organization" required defaultValue={job?.organization} className={input} /></Field>
+      <Field label="Organisation *"><input name="organization" required value={org} onChange={(e) => setOrg(e.target.value)} className={input} /></Field>
+      <fieldset className="grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
+        <legend className="px-1 text-sm font-bold text-slate-700">Recruitment (links this post with its job, admit card, key and result)</legend>
+        <Field label="Existing recruitment">
+          <select name="recruitment_id" defaultValue={job?.recruitment_id ?? ""} className={input}>
+            <option value="">None</option>
+            {[...recruitments]
+              .sort((a, b) => Number(b.organization === org) - Number(a.organization === org))
+              .map((r) => <option key={r.id} value={r.id}>{r.name} ({r.organization})</option>)}
+          </select>
+        </Field>
+        <Field label="Or create / link by name">
+          <input name="recruitment_new" placeholder="e.g. SSC CGL 2026" className={input} />
+        </Field>
+      </fieldset>
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Type">
           <select name="scope" value={scope} onChange={(e) => setScope(e.target.value as "all-india" | "state")} className={input}>

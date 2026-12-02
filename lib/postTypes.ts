@@ -26,6 +26,9 @@ export const POST_TYPES: Record<
 
 export const POST_TYPE_KEYS = Object.keys(POST_TYPES) as PostType[];
 
+// Order in which a recruitment normally progresses (used for timelines).
+export const STAGE_ORDER: PostType[] = ["job", "admit-card", "answer-key", "result"];
+
 export const SCOPES: { key: Scope; label: string }[] = [
   { key: "all", label: "All" },
   { key: "all-india", label: "All India" },

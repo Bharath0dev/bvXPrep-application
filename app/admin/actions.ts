@@ -7,7 +7,10 @@ import {
   EDUCATION_LEVELS, EMPLOYMENT_TYPES, PUBLISH_STATUSES, type EmploymentType, type JobDetails, type PublishStatus,
   fromISTInput, parsePairs,
 } from "@/lib/jobMeta";
-import { createJob, deleteJob, deleteJobs, getJobById, type JobInput, publishVerified, updateJob } from "@/lib/jobs";
+import {
+  createJob, deleteJob, deleteJobs, deleteRecruitment, findOrCreateRecruitment, getJobById, type JobInput,
+  publishVerified, renameRecruitment, updateJob,
+} from "@/lib/jobs";
 
 export type LoginState = { error: string; email: string } | null;
 
@@ -50,7 +53,9 @@ function parse(f: FormData): JobInput | string {
   const st = String(f.get("status"));
   const status: PublishStatus = (PUBLISH_STATUSES as readonly string[]).includes(st) ? (st as PublishStatus) : "draft";
   const publish_at = status === "published" ? fromISTInput(String(f.get("publish_at") ?? "")) : null;
+  const rid = Number(f.get("recruitment_id"));
   return {
+    recruitment_id: Number.isInteger(rid) && rid > 0 ? rid : null,
     status,
     publish_at,
     correction_note: str(f, "correction_note"),
@@ -82,6 +87,9 @@ export async function saveJob(id: number | null, _: string | null, formData: For
   await requireAdmin();
   const data = parse(formData);
   if (typeof data === "string") return data;
+  // A typed name links to an existing recruitment of that name, or creates a new one.
+  const newName = str(formData, "recruitment_new");
+  if (newName) data.recruitment_id = await findOrCreateRecruitment(newName, data.organization);
   if (id) await updateJob(id, data, adminActor());
   else await createJob(data, adminActor());
   redirect("/admin");
@@ -119,4 +127,18 @@ export async function bulkPublish(formData: FormData) {
   const { published, skipped } = await publishVerified(ids, adminActor());
   const msg = `Published ${published}.` + (skipped ? ` Skipped ${skipped} that are not pending or have no verification date.` : "");
   redirect("/admin?msg=" + encodeURIComponent(msg));
+}
+
+export async function saveRecruitment(id: number, formData: FormData) {
+  await requireAdmin();
+  const name = str(formData, "name");
+  const organization = str(formData, "organization");
+  if (name && organization) await renameRecruitment(id, name, organization);
+  redirect("/admin/recruitments");
+}
+
+export async function removeRecruitment(id: number) {
+  await requireAdmin();
+  await deleteRecruitment(id);
+  redirect("/admin/recruitments");
 }

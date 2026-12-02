@@ -24,6 +24,9 @@ export function todayIST(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 }
 
+// The Indian calendar date (YYYY-MM-DD) of a timestamp.
+export const istDate = (iso: string): string => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+
 export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(to + "T00:00:00Z") - Date.parse(from + "T00:00:00Z")) / 86400000);
 }
