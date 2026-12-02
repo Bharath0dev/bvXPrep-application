@@ -1,0 +1,23 @@
+# bvX Prep
+
+Government job alerts built with Next.js and Neon Postgres. Covers All India and state (Telangana first) recruitment, with an admin panel for publishing.
+
+## What's in it
+- Four post types: Jobs, Admit Cards, Results, Answer Keys
+- Listings per type and scope, e.g. `/jobs`, `/all-india-jobs`, `/telangana-results`, with search, category filter and pagination
+- Detail pages at `/{type}/{slug}` (e.g. `/jobs/ssc-cgl-2026-notification`)
+- Admin at `/admin`: login, create/edit, publish toggle, delete, bulk delete
+- Static pages (About, Contact, Privacy, Disclaimer), `robots.txt`, dynamic sitemap
+- `/practice` is a placeholder (coming soon)
+
+## Setup
+1. `cp .env.example .env.local` and fill in `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `SESSION_SECRET`.
+2. `npm install`
+3. `npm run db:setup` creates/migrates the `jobs` table and inserts sample posts. Edit the script in `package.json` to drop `--seed` to skip samples. It is safe to re-run.
+4. `npm run dev`, then open http://localhost:3000. Admin: http://localhost:3000/admin
+
+## Layout
+- `app/` routes (`[section]` listings, `[section]/[slug]` details, `admin/`)
+- `components/` UI
+- `lib/` database access (`jobs.ts`), auth, post-type helpers, `schema.sql`
+- `scripts/setup.mjs` schema and seed

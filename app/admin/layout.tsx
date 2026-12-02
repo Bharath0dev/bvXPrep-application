@@ -1,0 +1,23 @@
+import Link from "next/link";
+import { isAdmin } from "@/lib/auth";
+import { logout } from "./actions";
+
+export const metadata = { title: "Admin", robots: { index: false } };
+
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  const authed = await isAdmin();
+  return (
+    <div>
+      {authed && (
+        <div className="mb-6 flex items-center justify-between rounded-lg bg-slate-900 px-4 py-2 text-sm text-white">
+          <Link href="/admin" className="font-semibold">Admin</Link>
+          <div className="flex items-center gap-4">
+            <Link href="/admin/new" className="hover:underline">+ New alert</Link>
+            <form action={logout}><button className="hover:underline">Log out</button></form>
+          </div>
+        </div>
+      )}
+      {children}
+    </div>
+  );
+}

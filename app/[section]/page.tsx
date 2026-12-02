@@ -1,0 +1,37 @@
+import { notFound, redirect } from "next/navigation";
+import JobsListing, { type ListingSearchParams } from "@/components/JobsListing";
+import { POST_TYPES, listingPath, listingTitle, parseListingSlug } from "@/lib/postTypes";
+
+export const dynamic = "force-dynamic";
+
+type Props = { params: Promise<{ section: string }>; searchParams: Promise<ListingSearchParams & { type?: string }> };
+
+function keep(sp: ListingSearchParams) {
+  const q = new URLSearchParams();
+  if (sp.q) q.set("q", sp.q);
+  if (sp.category) q.set("category", sp.category);
+  if (sp.page) q.set("page", sp.page);
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
+export async function generateMetadata({ params, searchParams }: Props) {
+  const parsed = parseListingSlug((await params).section);
+  if (!parsed) return {};
+  const { state } = await searchParams;
+  const title =
+    parsed.scope === "all" && state ? `${state} ${POST_TYPES[parsed.type].plural}` : listingTitle(parsed.type, parsed.scope);
+  return { title, description: POST_TYPES[parsed.type].blurb };
+}
+
+export default async function Listing({ params, searchParams }: Props) {
+  const parsed = parseListingSlug((await params).section);
+  if (!parsed) notFound();
+  const sp = await searchParams;
+  // Old query-style links go to the dedicated All India / Telangana pages.
+  if (parsed.scope === "all") {
+    if (sp.type === "all-india") redirect(listingPath(parsed.type, "all-india") + keep(sp));
+    if (sp.state === "Telangana") redirect(listingPath(parsed.type, "telangana") + keep(sp));
+  }
+  return <JobsListing postType={parsed.type} scope={parsed.scope} sp={sp} />;
+}

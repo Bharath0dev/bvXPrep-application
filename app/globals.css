@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+
+  /* Brand color: change these to re-theme the whole site */
+  --color-primary-50: var(--color-blue-50);
+  --color-primary-100: var(--color-blue-100);
+  --color-primary-500: var(--color-blue-500);
+  --color-primary-600: var(--color-blue-600);
+  --color-primary-700: var(--color-blue-700);
+  --color-primary-900: var(--color-blue-900);
+}
+
+body {
+  background: #f1f5f9;
+  color: #0f172a;
+  font-size: 17px;
+  line-height: 1.65;
+}
