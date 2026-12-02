@@ -1,3 +1,4 @@
+import Link from "next/link";
 import Prose from "@/components/Prose";
 import { CONTACT_EMAIL, SITE_NAME } from "@/lib/constants";
 
@@ -39,7 +40,7 @@ export default function About() {
       <h2>Please note</h2>
       <p>
         {SITE_NAME} is an independent website and is not connected to any government department or recruiting
-        body. Read our <a href="/disclaimer">Disclaimer</a> for details.
+        body. Read our <Link href="/disclaimer">Disclaimer</Link> for details.
       </p>
 
       <h2>Get in touch</h2>
