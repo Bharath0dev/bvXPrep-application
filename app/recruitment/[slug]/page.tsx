@@ -31,7 +31,7 @@ export default async function RecruitmentPage(p: Props) {
   if (!data) notFound();
   const { recruitment, posts } = data;
   return (
-    <article className="mx-auto max-w-3xl">
+    <article className="mx-auto max-w-3xl xl:max-w-4xl">
       <nav aria-label="Breadcrumb" className="text-sm text-indigo-700">
         <Link href="/" className="hover:underline">Home</Link>
         <span className="mx-1.5 text-slate-400">/</span>

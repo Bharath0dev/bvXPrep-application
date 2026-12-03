@@ -1,5 +1,6 @@
 import Link from "next/link";
 import JobCard from "@/components/JobCard";
+import FilterPanel from "@/components/FilterPanel";
 import Pagination from "@/components/Pagination";
 import { countJobs, listDepartments, listJobs, type JobFilters } from "@/lib/jobs";
 import { EDUCATION_LEVELS, EMPLOYMENT_TYPES, STATUS_LABELS, type JobStatus } from "@/lib/jobMeta";
@@ -47,6 +48,7 @@ export default async function JobsListing({
   const totalPages = Math.max(1, Math.ceil(total / PER_PAGE));
   const page = Math.min(Math.max(1, Number(sp.page) || 1), totalPages);
   const jobs = await listJobs({ ...filters, sort, limit: PER_PAGE, offset: (page - 1) * PER_PAGE });
+  const activeFilters = [showStateFilter && sp.state, sp.category, isJob && sp.status, isJob && sp.education, isJob && sp.employment, isJob && sp.department, isJob && sort === "deadline" && sort].filter(Boolean).length;
   const heading = showStateFilter && sp.state ? `${sp.state} ${POST_TYPES[postType].plural}` : listingTitle(postType, scope);
 
   return (
@@ -55,7 +57,7 @@ export default async function JobsListing({
       <p className="mt-1 max-w-2xl text-slate-600">{POST_TYPES[postType].blurb}</p>
 
       {/* Type tabs */}
-      <div className="mt-4 flex gap-0 overflow-x-auto border-b sm:gap-1 border-slate-300">
+      <div className="no-scrollbar mt-4 flex gap-0 overflow-x-auto overflow-y-hidden border-b sm:gap-1 border-slate-300">
         {POST_TYPE_KEYS.map((t) => (
           <Link
             key={t}
@@ -87,8 +89,9 @@ export default async function JobsListing({
         ))}
       </div>
 
-      <form action={basePath} className="mb-6 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <input name="q" defaultValue={sp.q} placeholder="Search by name or organisation" className={`${field} sm:col-span-2`} />
+      <form action={basePath} className="mb-6 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 lg:gap-3 xl:grid-cols-4">
+        <input name="q" defaultValue={sp.q} placeholder="Search by name or organisation" className={`${field} sm:col-span-2 lg:col-span-3 xl:col-span-4`} />
+        <FilterPanel activeCount={activeFilters}>
         {showStateFilter && (
           <select name="state" defaultValue={sp.state ?? ""} className={field} aria-label="State">
             <option value="">All states</option>
@@ -125,7 +128,8 @@ export default async function JobsListing({
             </select>
           </>
         )}
-        <button className="rounded-lg bg-indigo-600 px-5 py-2 font-semibold text-white hover:bg-indigo-700">Filter</button>
+        </FilterPanel>
+        <button className="rounded-lg bg-indigo-600 px-5 py-2 font-semibold text-white hover:bg-indigo-700 sm:col-span-2 lg:col-span-1">Filter</button>
       </form>
 
       {jobs.length === 0 ? (
@@ -135,7 +139,7 @@ export default async function JobsListing({
       ) : (
         <>
           <p className="mb-3 text-sm text-slate-500">{total} notification{total === 1 ? "" : "s"}</p>
-          <div className="grid gap-4 sm:grid-cols-2">{jobs.map((j) => <JobCard key={j.id} job={j} />)}</div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">{jobs.map((j) => <JobCard key={j.id} job={j} />)}</div>
           <Pagination
             page={page} totalPages={totalPages} basePath={basePath}
             params={{

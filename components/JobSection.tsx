@@ -16,7 +16,7 @@ export default function JobSection({
           No notifications yet. Check back soon.
         </p>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
           {jobs.map((j) => <JobCard key={j.id} job={j} />)}
         </div>
       )}

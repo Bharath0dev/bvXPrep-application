@@ -21,7 +21,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function Facts({ rows }: { rows: [string, string | null | undefined][] }) {
   return (
-    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
       {rows.map(([k, v]) => (
         <div key={k} className="rounded-xl border border-slate-200 border-t-4 border-t-indigo-500 bg-white p-3 shadow-sm">
           <dt className="text-xs uppercase tracking-wide text-slate-500">{k}</dt>
@@ -97,7 +97,7 @@ export default async function PostDetail({ job, preview = false }: { job: Job; p
   const where = job.scope === "all-india" ? "All India" : (job.state ?? "State");
 
   return (
-    <article className="mx-auto max-w-3xl">
+    <article className="mx-auto max-w-3xl xl:max-w-4xl">
       {preview && (
         <div className="mb-4 rounded-xl border-2 border-dashed border-amber-400 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
           Preview only. Status: {PUBLISH_LABELS[job.status]}
@@ -248,7 +248,7 @@ export default async function PostDetail({ job, preview = false }: { job: Job; p
 
       {related.length > 0 && (
         <Section title="Related notifications">
-          <div className="grid gap-4 sm:grid-cols-2">{related.map((r) => <JobCard key={r.id} job={r} />)}</div>
+          <div className="grid gap-4 sm:grid-cols-2 xl:gap-5">{related.map((r) => <JobCard key={r.id} job={r} />)}</div>
         </Section>
       )}
 

@@ -26,7 +26,7 @@ export default function JobForm({ job, action, recruitments = [] }: { job?: Job;
   const [org, setOrg] = useState(job?.organization ?? "");
   const [scope, setScope] = useState(job?.scope ?? "all-india");
   return (
-    <form action={formAction} className="space-y-4">
+    <form action={formAction} className="max-w-4xl space-y-4">
       <Field label="Post type">
         <select name="post_type" value={postType} onChange={(e) => setPostType(e.target.value as PostType)} className={input}>
           {POST_TYPE_KEYS.map((k) => <option key={k} value={k}>{POST_TYPES[k].label}</option>)}

@@ -23,7 +23,7 @@ export default function Practice() {
       <p className="mt-4 inline-block rounded-full bg-amber-100 px-4 py-1.5 text-sm font-semibold text-amber-800">
         Coming soon
       </p>
-      <div className="mt-8 grid gap-4 sm:grid-cols-2">
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {topics.map((t) => (
           <div key={t.name} className="rounded-2xl border border-slate-200 border-t-4 border-t-primary-500 bg-white p-5 shadow-sm">
             <h2 className="text-lg font-bold">{t.name}</h2>
