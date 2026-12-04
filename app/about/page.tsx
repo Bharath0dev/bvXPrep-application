@@ -34,7 +34,8 @@ export default function About() {
       <h2>How we work</h2>
       <p>
         We read the official notification and write a short summary of it. We always link to the official source so
-        you can confirm every detail yourself. If we find a mistake, we correct it as soon as we can.
+        you can confirm every detail yourself. If we find a mistake, we correct it as soon as we can. Read more on{" "}
+        <Link href="/how-we-verify">how we verify</Link>.
       </p>
 
       <h2>Please note</h2>

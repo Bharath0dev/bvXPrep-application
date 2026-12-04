@@ -93,3 +93,15 @@ export function formatDateTimeIST(iso: string): string {
 // A published post whose publish_at is still in the future is "scheduled" and not yet public.
 export const isScheduled = (status: PublishStatus, publishAt: string | null) =>
   status === "published" && !!publishAt && new Date(publishAt).getTime() > Date.now();
+
+// Hostname of a link for source labels, e.g. "https://www.tgpsc.gov.in/x" -> "tgpsc.gov.in".
+export function sourceHost(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+}
+
+export const isGovHost = (host: string) => /(^|\.)(gov\.in|nic\.in)$/.test(host);

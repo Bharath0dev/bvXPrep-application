@@ -2,9 +2,10 @@ import Link from "next/link";
 import JobCard, { DeadlineBadge } from "@/components/JobCard";
 import { SITE_NAME, SITE_URL } from "@/lib/constants";
 import {
-  EMPLOYMENT_TYPES, PUBLISH_LABELS, STATUS_LABELS, formatDateTimeIST, isScheduled, istDate, jobStatus, type LabelValue,
+  EMPLOYMENT_TYPES, PUBLISH_LABELS, STATUS_LABELS, formatDateTimeIST, isGovHost, isScheduled, istDate, jobStatus, sourceHost, type LabelValue,
 } from "@/lib/jobMeta";
 import RecruitmentTimeline from "@/components/RecruitmentTimeline";
+import TrustStrip from "@/components/TrustStrip";
 import { type Job, formatDate, getRecruitmentById, listRecruitmentPosts, listRelated, listUpdates } from "@/lib/jobs";
 import { POST_TYPES, detailPath, listingPath } from "@/lib/postTypes";
 
@@ -94,6 +95,10 @@ export default async function PostDetail({ job, preview = false }: { job: Job; p
         ...(status ? ([["Status", STATUS_LABELS[status]]] as [string, string][]) : []),
       ]
     : [["Organisation", job.organization], ["Coverage", job.scope === "all-india" ? "All India" : (job.state ?? "State")]];
+  const sources = [
+    { label: "Official website", host: sourceHost(job.official_link) },
+    { label: "Official notification", host: sourceHost(job.notification_link) },
+  ].filter((x): x is { label: string; host: string } => !!x.host);
   const where = job.scope === "all-india" ? "All India" : (job.state ?? "State");
 
   return (
@@ -124,6 +129,9 @@ export default async function PostDetail({ job, preview = false }: { job: Job; p
         )}
         {isJob && !cancelled && <DeadlineBadge start={job.start_date} last={job.last_date} />}
         {cancelled && <span className="rounded-full bg-red-600 px-2.5 py-0.5 text-white">Cancelled</span>}
+        {job.last_verified_at && (
+          <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-green-800">✓ Verified {formatDate(job.last_verified_at)}</span>
+        )}
       </div>
       {cancelled && (
         <div className="mt-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 font-semibold text-red-800">
@@ -157,6 +165,8 @@ export default async function PostDetail({ job, preview = false }: { job: Job; p
           </a>
         )}
       </div>
+
+      <TrustStrip />
 
       {recruitment && posts.length > 0 && <RecruitmentTimeline recruitment={recruitment} posts={posts} currentId={job.id} />}
 
@@ -240,10 +250,26 @@ export default async function PostDetail({ job, preview = false }: { job: Job; p
       )}
 
       <Section title="Verification">
-        <p className="rounded-xl bg-white p-4 text-slate-700 shadow-sm">
-          Source: {job.official_link || job.notification_link ? "official notification and website (linked above)" : NOT_SPECIFIED}.{" "}
-          {job.last_verified_at ? <>Last verified on <b>{formatDate(job.last_verified_at)}</b>.</> : "Not yet verified by the editorial team."}
-        </p>
+        <div className="space-y-2 rounded-xl bg-white p-4 text-slate-700 shadow-sm">
+          <p>
+            <b>Source:</b>{" "}
+            {sources.length === 0
+              ? "No official link recorded for this post. Confirm details on the recruiting body's own website."
+              : sources.map((x, i) => (
+                  <span key={x.label}>{i > 0 && "; "}{x.label} ({x.host})</span>
+                ))}
+          </p>
+          {sources.some((x) => !isGovHost(x.host)) && (
+            <p className="text-sm text-slate-600">
+              Not every recruiter uses a .gov.in or .nic.in address (some banks and boards do not), so check that the
+              link is the recruiter&apos;s own website before you enter any details.
+            </p>
+          )}
+          <p>
+            {job.last_verified_at ? <>Last verified on <b>{formatDate(job.last_verified_at)}</b>.</> : "Not yet verified by the editorial team. Check the official notification before you act."}{" "}
+            <Link href="/how-we-verify" className="font-semibold text-indigo-700 hover:underline">How we verify</Link>
+          </p>
+        </div>
       </Section>
 
       {related.length > 0 && (
@@ -253,7 +279,7 @@ export default async function PostDetail({ job, preview = false }: { job: Job; p
       )}
 
       <p className="mt-10 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-        Details can change. Always confirm on the official website before you act. — {SITE_NAME}
+        Details can change. Always confirm on the official website before you act. {SITE_NAME} is an independent website and is not affiliated with any government body.
       </p>
     </article>
   );
