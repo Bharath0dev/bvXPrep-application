@@ -7,6 +7,7 @@ import {
 import {
   burnPasswordCheck, createSession, destroySession, hashPassword, matchesBootstrapLogin, requireAdmin, verifyPassword,
 } from "@/lib/auth";
+import { refreshPublic } from "@/lib/cacheTags";
 import { getOptions } from "@/lib/options";
 import { POST_TYPE_KEYS, type PostType } from "@/lib/postTypes";
 import {
@@ -130,12 +131,14 @@ export async function saveJob(id: number | null, _: string | null, formData: For
   if (newName) data.recruitment_id = await findOrCreateRecruitment(newName, data.organization);
   if (id) await updateJob(id, data, admin.email);
   else await createJob(data, admin.email);
+  refreshPublic("jobs");
   redirect("/admin");
 }
 
 export async function removeJob(id: number) {
   await requireAdmin();
   await deleteJob(id);
+  refreshPublic("jobs");
   redirect("/admin?msg=" + encodeURIComponent("Deleted 1 post"));
 }
 
@@ -143,6 +146,7 @@ export async function bulkDelete(formData: FormData) {
   await requireAdmin();
   const ids = formData.getAll("ids").map(Number).filter(Number.isInteger);
   await deleteJobs(ids);
+  refreshPublic("jobs");
   redirect("/admin?msg=" + encodeURIComponent(`Deleted ${ids.length} post${ids.length === 1 ? "" : "s"}`));
 }
 
@@ -155,6 +159,7 @@ export async function setStatus(id: number, status: PublishStatus) {
     // Publishing from a quick action goes live now; a schedule is set in the edit form.
     await updateJob(id, { ...job, status, publish_at: status === "published" ? null : job.publish_at }, admin.email);
   }
+  refreshPublic("jobs");
   redirect("/admin");
 }
 
@@ -163,6 +168,7 @@ export async function bulkPublish(formData: FormData) {
   const admin = await requireAdmin();
   const ids = formData.getAll("ids").map(Number).filter(Number.isInteger);
   const { published, skipped } = await publishVerified(ids, admin.email);
+  refreshPublic("jobs");
   const msg = `Published ${published}.` + (skipped ? ` Skipped ${skipped} that are not pending or have no verification date.` : "");
   redirect("/admin?msg=" + encodeURIComponent(msg));
 }
@@ -172,11 +178,13 @@ export async function saveRecruitment(id: number, formData: FormData) {
   const name = str(formData, "name");
   const organization = str(formData, "organization");
   if (name && organization) await renameRecruitment(id, name, organization);
+  refreshPublic("jobs");
   redirect("/admin/recruitments");
 }
 
 export async function removeRecruitment(id: number) {
   await requireAdmin();
   await deleteRecruitment(id);
+  refreshPublic("jobs");
   redirect("/admin/recruitments");
 }

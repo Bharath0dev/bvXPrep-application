@@ -13,6 +13,7 @@ Government job alerts built with Next.js and Neon Postgres. Covers All India and
 - Recruitments: a job, its admit card, answer key and result are linked into one timeline (shown on each post and at `/recruitment/{slug}`); admin manages them at `/admin/recruitments`
 - Updates log: corrections and last-date changes on live posts are listed publicly on the post
 - Trust: a "How we verify" page, source labels and a verified badge on posts, a fake-notice warning with a PIB Fact Check link, and a non-affiliation line in the footer
+- Performance: public database reads are cached for up to a minute (lists for an hour) and expired immediately when an admin changes anything; friendly 404 and error pages
 - Static pages (About, How we verify, Contact, Privacy, Terms, Disclaimer), `robots.txt`, dynamic sitemap
 - `/practice` is a placeholder (coming soon)
 

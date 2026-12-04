@@ -1,3 +1,5 @@
+import { unstable_cache } from "next/cache";
+import { CACHE_TAGS } from "./cacheTags";
 import { CATEGORIES, STATES } from "./constants";
 import { pool } from "./db";
 import { EDUCATION_LEVELS } from "./jobMeta";
@@ -18,13 +20,25 @@ export const PROTECTED: Record<OptionKind, readonly string[]> = { category: ["Ot
 
 export type Options = { categories: string[]; states: string[]; education: string[] };
 
-export async function getOptions(): Promise<Options> {
-  const by: Record<OptionKind, string[]> = { category: [], state: [], education: [] };
-  try {
+// Cached for an hour and expired whenever an admin edits a list. It throws if the database is unavailable, so a
+// failure is never cached; getOptions then falls back to the built-in defaults for that request only.
+const fetchOptions = unstable_cache(
+  async () => {
+    const by: Record<OptionKind, string[]> = { category: [], state: [], education: [] };
     const { rows } = await pool.query<{ kind: OptionKind; value: string }>("SELECT kind, value FROM site_options ORDER BY position, id");
     for (const r of rows) by[r.kind].push(r.value);
+    return by;
+  },
+  ["site-options"],
+  { tags: [CACHE_TAGS.options], revalidate: 3600 },
+);
+
+export async function getOptions(): Promise<Options> {
+  let by: Record<OptionKind, string[]> = { category: [], state: [], education: [] };
+  try {
+    by = await fetchOptions();
   } catch {
-    // table not created yet: use the defaults
+    // table not created yet or database unavailable: use the defaults
   }
   const pick = (k: OptionKind) => (by[k].length ? by[k] : [...DEFAULTS[k]]);
   return { categories: pick("category"), states: pick("state"), education: pick("education") };

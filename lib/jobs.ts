@@ -1,4 +1,6 @@
+import { unstable_cache } from "next/cache";
 import type { PoolClient } from "pg";
+import { CACHE_TAGS } from "./cacheTags";
 import { pool } from "./db";
 import type { PostType } from "./postTypes";
 import { CLOSING_SOON_DAYS, type EmploymentType, type JobDetails, type JobStatus, type PublishStatus, daysBetween, todayIST } from "./jobMeta";
@@ -124,7 +126,7 @@ function buildWhere(f: JobFilters) {
   return { clause: where.length ? "WHERE " + where.join(" AND ") : "", params };
 }
 
-export async function listJobs(f: JobFilters = {}): Promise<Job[]> {
+async function listJobsRaw(f: JobFilters = {}): Promise<Job[]> {
   const { clause, params } = buildWhere(f);
   params.push(f.limit ?? 100, f.offset ?? 0);
   const limitIdx = params.length - 1;
@@ -141,13 +143,13 @@ export async function listJobs(f: JobFilters = {}): Promise<Job[]> {
   return rows;
 }
 
-export async function countJobs(f: JobFilters = {}): Promise<number> {
+async function countJobsRaw(f: JobFilters = {}): Promise<number> {
   const { clause, params } = buildWhere(f);
   const { rows } = await pool.query<{ n: string }>(`SELECT COUNT(*) AS n FROM jobs ${clause}`, params);
   return Number(rows[0].n);
 }
 
-export async function getJobBySlug(slug: string, includeDrafts = false) {
+async function getJobBySlugRaw(slug: string, includeDrafts = false) {
   const { rows } = await pool.query<Job>(
     `SELECT * FROM jobs WHERE slug = $1 ${includeDrafts ? "" : `AND ${PUBLIC_SQL}`}`,
     [slug],
@@ -307,7 +309,7 @@ export function daysLeft(last: string | null): number | null {
   return last ? daysBetween(todayIST(), last) : null;
 }
 
-export async function listDepartments(postType?: PostType): Promise<string[]> {
+async function listDepartmentsRaw(postType?: PostType): Promise<string[]> {
   const { rows } = await pool.query<{ department: string }>(
     `SELECT DISTINCT department FROM jobs WHERE ${PUBLIC_SQL} AND department IS NOT NULL
      ${postType ? "AND post_type = $1" : ""} ORDER BY department`,
@@ -318,7 +320,9 @@ export async function listDepartments(postType?: PostType): Promise<string[]> {
 
 // Posts from the same recruitment are shown in its timeline, so related ones come from elsewhere:
 // same organisation first, then same category and type.
-export async function listRelated(job: Job, limit = 4): Promise<Job[]> {
+export type RelatedKey = Pick<Job, "id" | "organization" | "category" | "post_type" | "recruitment_id">;
+
+async function listRelatedRaw(job: RelatedKey, limit: number): Promise<Job[]> {
   const { rows } = await pool.query<Job>(
     `SELECT * FROM jobs WHERE ${PUBLIC_SQL} AND id <> $1
        AND (recruitment_id IS NULL OR recruitment_id IS DISTINCT FROM $6)
@@ -348,18 +352,18 @@ export async function findOrCreateRecruitment(name: string, organization: string
   throw new Error("Could not create recruitment");
 }
 
-export async function getRecruitmentBySlug(slug: string) {
+async function getRecruitmentBySlugRaw(slug: string) {
   const { rows } = await pool.query<Recruitment>("SELECT * FROM recruitments WHERE slug = $1", [slug]);
   return rows[0] ?? null;
 }
 
-export async function getRecruitmentById(id: number) {
+async function getRecruitmentByIdRaw(id: number) {
   const { rows } = await pool.query<Recruitment>("SELECT * FROM recruitments WHERE id = $1", [id]);
   return rows[0] ?? null;
 }
 
 /** Posts in a recruitment, oldest first. Public by default; the admin preview includes drafts. */
-export async function listRecruitmentPosts(recruitmentId: number, includeDrafts = false): Promise<Job[]> {
+async function listRecruitmentPostsRaw(recruitmentId: number, includeDrafts = false): Promise<Job[]> {
   const { rows } = await pool.query<Job>(
     `SELECT * FROM jobs WHERE recruitment_id = $1 ${includeDrafts ? "" : `AND ${PUBLIC_SQL}`} ORDER BY created_at, id`,
     [recruitmentId],
@@ -387,7 +391,7 @@ export async function deleteRecruitment(id: number) {
   await pool.query("DELETE FROM recruitments WHERE id = $1", [id]);
 }
 
-export async function listUpdates(jobId: number): Promise<NotificationUpdate[]> {
+async function listUpdatesRaw(jobId: number): Promise<NotificationUpdate[]> {
   const { rows } = await pool.query<NotificationUpdate>(
     "SELECT id, kind, note, created_at FROM notification_updates WHERE job_id = $1 ORDER BY created_at DESC, id DESC",
     [jobId],
@@ -401,3 +405,70 @@ export function formatDate(d: string | null) {
     day: "numeric", month: "short", year: "numeric",
   });
 }
+
+
+// ---------------------------------------------------------------------------------------------------------
+// Cached public reads. Each lives for at most a minute (so scheduled posts and day-to-day status changes show
+// up promptly) and is expired at once by the admin actions through refreshPublic(). Admin screens (drafts) and
+// free-text searches skip the cache. Not-found results are never cached, so random URLs cannot fill it.
+// ---------------------------------------------------------------------------------------------------------
+const TTL = 60;
+const jobsCache = <A extends unknown[], R>(fn: (...args: A) => Promise<R>, key: string) =>
+  unstable_cache(fn, [`jobs:${key}`], { tags: [CACHE_TAGS.jobs], revalidate: TTL });
+
+const MISS = "cache-miss";
+const isMiss = (e: unknown) => e instanceof Error && e.message === MISS;
+
+const listJobsCached = jobsCache(listJobsRaw, "list");
+const countJobsCached = jobsCache(countJobsRaw, "count");
+const departmentsCached = jobsCache(listDepartmentsRaw, "departments");
+const relatedCached = jobsCache(listRelatedRaw, "related");
+const updatesCached = jobsCache(listUpdatesRaw, "updates");
+const recruitmentByIdCached = jobsCache(getRecruitmentByIdRaw, "recruitment-by-id");
+const recruitmentPostsCached = jobsCache(listRecruitmentPostsRaw, "recruitment-posts");
+const jobBySlugCached = jobsCache(async (slug: string) => {
+  const job = await getJobBySlugRaw(slug);
+  if (!job) throw new Error(MISS);
+  return job;
+}, "job-by-slug");
+const recruitmentBySlugCached = jobsCache(async (slug: string) => {
+  const r = await getRecruitmentBySlugRaw(slug);
+  if (!r) throw new Error(MISS);
+  return r;
+}, "recruitment-by-slug");
+
+export const listJobs = (f: JobFilters = {}): Promise<Job[]> =>
+  f.includeDrafts || f.q ? listJobsRaw(f) : listJobsCached(f);
+
+export const countJobs = (f: JobFilters = {}): Promise<number> =>
+  f.includeDrafts || f.q ? countJobsRaw(f) : countJobsCached(f);
+
+export async function getJobBySlug(slug: string, includeDrafts = false): Promise<Job | null> {
+  if (includeDrafts) return getJobBySlugRaw(slug, true);
+  try {
+    return await jobBySlugCached(slug);
+  } catch (e) {
+    if (isMiss(e)) return null;
+    throw e;
+  }
+}
+
+export async function getRecruitmentBySlug(slug: string): Promise<Recruitment | null> {
+  try {
+    return await recruitmentBySlugCached(slug);
+  } catch (e) {
+    if (isMiss(e)) return null;
+    throw e;
+  }
+}
+
+export const getRecruitmentById = (id: number): Promise<Recruitment | null> => recruitmentByIdCached(id);
+export const listRecruitmentPosts = (recruitmentId: number, includeDrafts = false): Promise<Job[]> =>
+  includeDrafts ? listRecruitmentPostsRaw(recruitmentId, true) : recruitmentPostsCached(recruitmentId, false);
+export const listUpdates = (jobId: number): Promise<NotificationUpdate[]> => updatesCached(jobId);
+export const listDepartments = (postType?: PostType): Promise<string[]> => departmentsCached(postType);
+export const listRelated = (job: RelatedKey, limit = 4): Promise<Job[]> =>
+  relatedCached(
+    { id: job.id, organization: job.organization, category: job.category, post_type: job.post_type, recruitment_id: job.recruitment_id },
+    limit,
+  );

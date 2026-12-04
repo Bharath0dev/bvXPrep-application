@@ -1,3 +1,5 @@
+import { unstable_cache } from "next/cache";
+import { CACHE_TAGS } from "./cacheTags";
 import { pool } from "./db";
 import { DEFAULT_PAGES, PAGE_SLUGS, type PageSlug } from "./defaultPages";
 import { istDate } from "./jobMeta";
@@ -24,12 +26,21 @@ function merge(slug: PageSlug, row: Row | undefined): PageContent {
   };
 }
 
-async function rows(): Promise<Row[]> {
-  try {
+// Cached for an hour and expired when an admin saves a page. A database failure is not cached.
+const fetchRows = unstable_cache(
+  async () => {
     const { rows } = await pool.query<Row>("SELECT slug, title, description, body, updated_at, updated_by FROM site_pages");
     return rows;
+  },
+  ["site-pages"],
+  { tags: [CACHE_TAGS.pages], revalidate: 3600 },
+);
+
+async function rows(): Promise<Row[]> {
+  try {
+    return await fetchRows();
   } catch {
-    return []; // table not created yet: built-in text
+    return []; // table not created yet or database unavailable: built-in text
   }
 }
 
