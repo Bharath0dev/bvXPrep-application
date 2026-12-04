@@ -136,45 +136,39 @@ These terms are governed by the laws of India. Questions about them can be sent 
 
   privacy: {
     title: "Privacy Policy",
-    description: "How {{SITE_NAME}} collects, uses and protects information when you visit the website.",
+    description: "What {{SITE_NAME}} collects when you visit, how cookies and advertising work, and how to contact us.",
     showDate: true,
-    updated: "2026-12-02",
-    body: `This policy explains what information {{SITE_NAME}} (“we”, “us”) collects when you visit our website, and how it is used. By using the site you agree to this policy.
+    updated: "2026-12-05",
+    body: `{{SITE_NAME}} (“we”, “us”) is an information website. You do not need an account to read it, and we do not ask visitors for personal details.
 
-## Information we collect
+## What we collect
 
-- **Log data.** Like most websites, our servers may automatically record your IP address, browser type, device, pages visited and the time of your visit. We use this to keep the site secure and working properly.
-- **Information you send us.** If you email us, we receive your email address and whatever you write, and we use it only to reply.
-
-You do not need an account to read job alerts, and we do not ask for personal details to browse the site.
+- **Server logs.** Our hosting records technical details of each visit, such as your IP address, browser, device, the pages you open and the time. We use them to keep the site secure and working.
+- **Emails you send us.** If you write to us, we receive your email address and your message, and we use them only to reply.
 
 ## Cookies
 
-Cookies are small files stored on your device. We and our partners may use cookies to understand how the site is used and to show advertisements. You can block or delete cookies in your browser settings, though some features may not work as expected.
+The site itself sets cookies only for the sign-in of our own administrators. We do not give visitors cookies. Our advertising partners (see below) may set their own cookies when ads are shown.
 
 ## Advertising
 
-We may show ads from third-party networks such as Google AdSense. These companies may use cookies to show ads based on your visits to this and other websites. You can manage or opt out of personalised advertising at [google.com/settings/ads](https://www.google.com/settings/ads). We do not control the cookies these third parties set.
+We show ads served by third parties such as Google AdSense. Third-party vendors, including Google, use cookies to serve ads based on your previous visits to this and other websites. Google's use of advertising cookies lets it and its partners show ads to you based on your visit to this site and other sites on the internet.
+
+You can opt out of personalised advertising in [Google Ads Settings](https://adssettings.google.com), or opt out of some other vendors' use of cookies for personalised advertising at [aboutads.info](https://www.aboutads.info/choices/). You can also block or delete cookies in your browser settings. We do not control the cookies that advertisers set.
+
+Ads are kept separate from our notifications. They do not affect what we publish or how we verify it.
 
 ## External links
 
-Our alerts link to official government and other external websites. We are not responsible for their content or privacy practices, so please read their policies.
-
-## How we use information
-
-We use the information above to operate and improve the website, keep it secure, respond to messages and show relevant ads. We do not sell your personal information.
-
-## Data security
-
-We take reasonable steps to protect the site and its data, but no method of transmission or storage on the internet is completely secure.
+Our posts link to official government and other websites. We are not responsible for their content or privacy practices.
 
 ## Children
 
-The site is meant for a general audience and we do not knowingly collect personal information from children under 13.
+The site is for a general audience. We do not knowingly collect personal information from children under 13.
 
-## Changes to this policy
+## Changes
 
-We may update this policy from time to time. The date at the top shows when it was last changed.
+We may update this policy. The date at the top shows the latest change.
 
 ## Contact
 
