@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { CATEGORIES, STATES } from "@/lib/constants";
 import type { Job, Recruitment } from "@/lib/jobs";
-import { EDUCATION_LEVELS, EMPLOYMENT_TYPES, PUBLISH_LABELS, PUBLISH_STATUSES, type PublishStatus, formatPairs, toISTInput } from "@/lib/jobMeta";
+import type { Options } from "@/lib/options";
+import { EMPLOYMENT_TYPES, PUBLISH_LABELS, PUBLISH_STATUSES, type PublishStatus, formatPairs, toISTInput } from "@/lib/jobMeta";
 import { POST_TYPES, POST_TYPE_KEYS, type PostType } from "@/lib/postTypes";
 
 type Action = (prev: string | null, fd: FormData) => Promise<string | null>;
@@ -19,7 +19,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-export default function JobForm({ job, action, recruitments = [] }: { job?: Job; action: Action; recruitments?: Recruitment[] }) {
+export default function JobForm({ job, action, options, recruitments = [] }: { job?: Job; action: Action; options: Options; recruitments?: Recruitment[] }) {
   const [error, formAction, pending] = useActionState(action, null);
   const [postType, setPostType] = useState<PostType>(job?.post_type ?? "job");
   const [status, setStatus] = useState<PublishStatus>(job?.status ?? "draft");
@@ -58,13 +58,13 @@ export default function JobForm({ job, action, recruitments = [] }: { job?: Job;
         {scope === "state" && (
           <Field label="State *">
             <select name="state" defaultValue={job?.state ?? "Telangana"} className={input}>
-              {STATES.map((s) => <option key={s}>{s}</option>)}
+              {options.states.map((s) => <option key={s}>{s}</option>)}
             </select>
           </Field>
         )}
         <Field label="Category">
           <select name="category" defaultValue={job?.category ?? "Other"} className={input}>
-            {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+            {options.categories.map((c) => <option key={c}>{c}</option>)}
           </select>
         </Field>
       </div>
@@ -82,7 +82,7 @@ export default function JobForm({ job, action, recruitments = [] }: { job?: Job;
           <fieldset>
             <legend className="mb-1 text-sm font-medium text-slate-700">Education levels accepted</legend>
             <div className="flex flex-wrap gap-x-5 gap-y-1">
-              {EDUCATION_LEVELS.map((e) => (
+              {options.education.map((e) => (
                 <label key={e} className="flex items-center gap-1.5">
                   <input type="checkbox" name="education_levels" value={e} defaultChecked={job?.education_levels.includes(e)} className="h-4 w-4" />
                   {e}

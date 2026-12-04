@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AdminFlash from "@/components/AdminFlash";
 import AdminJobTable from "@/components/AdminJobTable";
 import { requireAdmin } from "@/lib/auth";
 import { type PublishStatus, formatDateTimeIST, isScheduled, jobStatus } from "@/lib/jobMeta";
@@ -40,7 +41,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   ];
   return (
     <>
-      {sp.msg && <p role="status" className="mb-4 rounded-lg bg-green-50 px-4 py-2 text-sm font-medium text-green-800">{sp.msg}</p>}
+      <AdminFlash msg={sp.msg} />
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {cards.map((c) => {
           const inner = (

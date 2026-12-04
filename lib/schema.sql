@@ -89,3 +89,39 @@ CREATE TABLE IF NOT EXISTS notification_updates (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS notification_updates_job_idx ON notification_updates (job_id, created_at DESC);
+
+-- Admin accounts. The very first login with ADMIN_EMAIL/ADMIN_PASSWORD (env) creates the owner while this table is empty.
+CREATE TABLE IF NOT EXISTS admin_users (
+  id                   SERIAL PRIMARY KEY,
+  email                TEXT NOT NULL,
+  name                 TEXT NOT NULL,
+  password_hash        TEXT NOT NULL,
+  role                 TEXT NOT NULL DEFAULT 'admin' CHECK (role IN ('owner', 'admin')),
+  active               BOOLEAN NOT NULL DEFAULT TRUE,
+  must_change_password BOOLEAN NOT NULL DEFAULT FALSE,
+  session_version      INTEGER NOT NULL DEFAULT 1,   -- bump to sign the user out everywhere
+  failed_attempts      INTEGER NOT NULL DEFAULT 0,
+  locked_until         TIMESTAMPTZ,
+  created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_login_at        TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX IF NOT EXISTS admin_users_email_idx ON admin_users (lower(email));
+
+-- Editable lists for the post form and filters. Empty for a kind = built-in defaults (see lib/options.ts).
+CREATE TABLE IF NOT EXISTS site_options (
+  id       SERIAL PRIMARY KEY,
+  kind     TEXT NOT NULL CHECK (kind IN ('category', 'state', 'education')),
+  value    TEXT NOT NULL,
+  position INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (kind, value)
+);
+
+-- Editable static pages (About, Terms...). No row = the built-in default text (see lib/defaultPages.ts).
+CREATE TABLE IF NOT EXISTS site_pages (
+  slug        TEXT PRIMARY KEY,
+  title       TEXT NOT NULL,
+  description TEXT,
+  body        TEXT NOT NULL,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_by  TEXT
+);

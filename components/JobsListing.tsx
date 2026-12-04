@@ -3,8 +3,8 @@ import JobCard from "@/components/JobCard";
 import FilterPanel from "@/components/FilterPanel";
 import Pagination from "@/components/Pagination";
 import { countJobs, listDepartments, listJobs, type JobFilters } from "@/lib/jobs";
-import { EDUCATION_LEVELS, EMPLOYMENT_TYPES, STATUS_LABELS, type JobStatus } from "@/lib/jobMeta";
-import { CATEGORIES, STATES } from "@/lib/constants";
+import { EMPLOYMENT_TYPES, STATUS_LABELS, type JobStatus } from "@/lib/jobMeta";
+import { getOptions } from "@/lib/options";
 import { POST_TYPES, POST_TYPE_KEYS, SCOPES, listingPath, listingTitle, type PostType, type Scope } from "@/lib/postTypes";
 
 const PER_PAGE = 20;
@@ -28,6 +28,7 @@ export default async function JobsListing({
 }) {
   const basePath = listingPath(postType, scope);
   const isJob = postType === "job";
+  const options = await getOptions();
   const showStateFilter = scope === "all";
   const filters: JobFilters = {
     postType,
@@ -37,7 +38,7 @@ export default async function JobsListing({
     category: sp.category || undefined,
     ...(isJob && {
       status: pick(sp.status, Object.keys(STATUS_LABELS) as JobStatus[]),
-      education: pick(sp.education, EDUCATION_LEVELS),
+      education: pick(sp.education, options.education),
       employmentType: pick(sp.employment, Object.keys(EMPLOYMENT_TYPES)),
       department: sp.department || undefined,
     }),
@@ -95,12 +96,12 @@ export default async function JobsListing({
         {showStateFilter && (
           <select name="state" defaultValue={sp.state ?? ""} className={field} aria-label="State">
             <option value="">All states</option>
-            {STATES.map((s) => <option key={s}>{s}</option>)}
+            {options.states.map((s) => <option key={s}>{s}</option>)}
           </select>
         )}
         <select name="category" defaultValue={sp.category ?? ""} className={field} aria-label="Category">
           <option value="">All categories</option>
-          {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+          {options.categories.map((c) => <option key={c}>{c}</option>)}
         </select>
         {isJob && (
           <>
@@ -110,7 +111,7 @@ export default async function JobsListing({
             </select>
             <select name="education" defaultValue={sp.education ?? ""} className={field} aria-label="Qualification">
               <option value="">Any qualification</option>
-              {EDUCATION_LEVELS.map((e) => <option key={e}>{e}</option>)}
+              {options.education.map((e) => <option key={e}>{e}</option>)}
             </select>
             <select name="employment" defaultValue={sp.employment ?? ""} className={field} aria-label="Employment type">
               <option value="">Any employment type</option>

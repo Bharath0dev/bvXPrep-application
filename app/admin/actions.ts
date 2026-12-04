@@ -1,10 +1,16 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { adminActor, checkLogin, createSession, destroySession, requireAdmin } from "@/lib/auth";
+import {
+  LOCK_MINUTES, countAdmins, createAdmin, getAdminForLogin, recordFailedLogin, recordSuccessfulLogin,
+} from "@/lib/admins";
+import {
+  burnPasswordCheck, createSession, destroySession, hashPassword, matchesBootstrapLogin, requireAdmin, verifyPassword,
+} from "@/lib/auth";
+import { getOptions } from "@/lib/options";
 import { POST_TYPE_KEYS, type PostType } from "@/lib/postTypes";
 import {
-  EDUCATION_LEVELS, EMPLOYMENT_TYPES, PUBLISH_STATUSES, type EmploymentType, type JobDetails, type PublishStatus,
+  EMPLOYMENT_TYPES, PUBLISH_STATUSES, type EmploymentType, type JobDetails, type PublishStatus,
   fromISTInput, parsePairs,
 } from "@/lib/jobMeta";
 import {
@@ -14,10 +20,42 @@ import {
 
 export type LoginState = { error: string; email: string } | null;
 
+const WRONG_LOGIN = "Wrong email or password";
+
 export async function login(_: LoginState, formData: FormData): Promise<LoginState> {
-  const email = String(formData.get("email") ?? "");
-  if (!checkLogin(email, String(formData.get("password") ?? ""))) return { error: "Wrong email or password", email };
-  await createSession();
+  const email = String(formData.get("email") ?? "").trim();
+  const password = String(formData.get("password") ?? "");
+  const fail = (error: string): LoginState => ({ error, email });
+  if (!email || !password) return fail("Enter your email and password");
+
+  let user: { id: number; session_version: number };
+  if ((await countAdmins()) === 0) {
+    // First run: the credentials in the environment create the owner account.
+    if (!matchesBootstrapLogin(email, password)) return fail(WRONG_LOGIN);
+    const owner = await createAdmin({
+      email: email.toLowerCase(), name: "Owner", passwordHash: await hashPassword(password), role: "owner", mustChange: false,
+    });
+    if (!owner) return fail(WRONG_LOGIN);
+    user = owner;
+  } else {
+    const row = await getAdminForLogin(email);
+    if (!row) {
+      await burnPasswordCheck();
+      return fail(WRONG_LOGIN);
+    }
+    if (row.locked_until && new Date(row.locked_until) > new Date()) {
+      const mins = Math.ceil((new Date(row.locked_until).getTime() - Date.now()) / 60000);
+      return fail(`Too many failed attempts. Try again in ${mins} minute${mins === 1 ? "" : "s"}`);
+    }
+    if (!(await verifyPassword(password, row.password_hash))) {
+      const { locked } = await recordFailedLogin(row.id);
+      return fail(locked ? `Too many failed attempts. Try again in ${LOCK_MINUTES} minutes` : WRONG_LOGIN);
+    }
+    if (!row.active) return fail(WRONG_LOGIN);
+    user = row;
+  }
+  await recordSuccessfulLogin(user.id);
+  await createSession(user);
   redirect("/admin");
 }
 
@@ -28,7 +66,7 @@ export async function logout() {
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim() || null;
 
-function parse(f: FormData): JobInput | string {
+function parse(f: FormData, education: string[]): JobInput | string {
   const title = str(f, "title");
   const organization = str(f, "organization");
   const summary = str(f, "summary");
@@ -60,7 +98,7 @@ function parse(f: FormData): JobInput | string {
     publish_at,
     correction_note: str(f, "correction_note"),
     employment_type,
-    education_levels: f.getAll("education_levels").map(String).filter((e) => (EDUCATION_LEVELS as readonly string[]).includes(e)),
+    education_levels: f.getAll("education_levels").map(String).filter((e) => education.includes(e)),
     department: str(f, "department"),
     notification_no: str(f, "notification_no"),
     notification_date: str(f, "notification_date"),
@@ -84,14 +122,14 @@ function parse(f: FormData): JobInput | string {
 }
 
 export async function saveJob(id: number | null, _: string | null, formData: FormData) {
-  await requireAdmin();
-  const data = parse(formData);
+  const admin = await requireAdmin();
+  const data = parse(formData, (await getOptions()).education);
   if (typeof data === "string") return data;
   // A typed name links to an existing recruitment of that name, or creates a new one.
   const newName = str(formData, "recruitment_new");
   if (newName) data.recruitment_id = await findOrCreateRecruitment(newName, data.organization);
-  if (id) await updateJob(id, data, adminActor());
-  else await createJob(data, adminActor());
+  if (id) await updateJob(id, data, admin.email);
+  else await createJob(data, admin.email);
   redirect("/admin");
 }
 
@@ -110,21 +148,21 @@ export async function bulkDelete(formData: FormData) {
 
 // Quick status moves from the list (submit for review, approve, unpublish, cancel).
 export async function setStatus(id: number, status: PublishStatus) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   if (!(PUBLISH_STATUSES as readonly string[]).includes(status)) return;
   const job = await getJobById(id);
   if (job) {
     // Publishing from a quick action goes live now; a schedule is set in the edit form.
-    await updateJob(id, { ...job, status, publish_at: status === "published" ? null : job.publish_at }, adminActor());
+    await updateJob(id, { ...job, status, publish_at: status === "published" ? null : job.publish_at }, admin.email);
   }
   redirect("/admin");
 }
 
 // Bulk approval is limited to pending posts that were individually verified (have a "last verified" date).
 export async function bulkPublish(formData: FormData) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const ids = formData.getAll("ids").map(Number).filter(Number.isInteger);
-  const { published, skipped } = await publishVerified(ids, adminActor());
+  const { published, skipped } = await publishVerified(ids, admin.email);
   const msg = `Published ${published}.` + (skipped ? ` Skipped ${skipped} that are not pending or have no verification date.` : "");
   redirect("/admin?msg=" + encodeURIComponent(msg));
 }
