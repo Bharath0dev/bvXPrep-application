@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import JobsListing, { type ListingSearchParams } from "@/components/JobsListing";
-import { POST_TYPES, listingPath, listingTitle, parseListingSlug } from "@/lib/postTypes";
+import { POST_TYPES, listingPath, listingTitle, parseListingSlug, scopeForState } from "@/lib/postTypes";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +20,7 @@ export async function generateMetadata({ params, searchParams }: Props) {
   if (!parsed) return {};
   const { state } = await searchParams;
   const title =
-    parsed.scope === "all" && state ? `${state} ${POST_TYPES[parsed.type].plural}` : listingTitle(parsed.type, parsed.scope);
+    (parsed.scope === "all" || parsed.scope === "other-states") && state ? `${state} ${POST_TYPES[parsed.type].plural}` : listingTitle(parsed.type, parsed.scope);
   return { title, description: POST_TYPES[parsed.type].blurb };
 }
 
@@ -28,10 +28,11 @@ export default async function Listing({ params, searchParams }: Props) {
   const parsed = parseListingSlug((await params).section);
   if (!parsed) notFound();
   const sp = await searchParams;
-  // Old query-style links go to the dedicated All India / Telangana pages.
+  // Old query-style links (?type=all-india, ?state=Telangana) go to the dedicated pages. Telangana and Andhra
+  // Pradesh have their own pages; a state filter on "All" or "Other States" stays as a filter.
   if (parsed.scope === "all") {
     if (sp.type === "all-india") redirect(listingPath(parsed.type, "all-india") + keep(sp));
-    if (sp.state === "Telangana") redirect(listingPath(parsed.type, "telangana") + keep(sp));
+    if (sp.state && scopeForState(sp.state) !== "other-states") redirect(listingPath(parsed.type, scopeForState(sp.state)) + keep(sp));
   }
   return <JobsListing postType={parsed.type} scope={parsed.scope} sp={sp} />;
 }

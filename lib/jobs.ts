@@ -77,7 +77,7 @@ export type JobFilters = {
   publishState?: PublishStatus | "scheduled";
   limit?: number;
   offset?: number;
-  excludeState?: string;
+  excludeStates?: string[];
 };
 
 export function slugify(s: string) {
@@ -102,7 +102,7 @@ function buildWhere(f: JobFilters) {
   if (f.postType) add("post_type = ?", f.postType);
   if (f.type) add("scope = ?", f.type);
   if (f.state) add("state = ?", f.state);
-  if (f.excludeState) add("state <> ?", f.excludeState);
+  if (f.excludeStates?.length) add("(state IS NULL OR state <> ALL(?::text[]))", f.excludeStates);
   if (f.category) add("category = ?", f.category);
   if (f.department) add("department = ?", f.department);
   if (f.education) add("? = ANY(education_levels)", f.education);

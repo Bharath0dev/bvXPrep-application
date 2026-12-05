@@ -10,10 +10,10 @@ export const isPageSlug = (s: string): s is PageSlug => (PAGE_SLUGS as readonly 
 export const DEFAULT_PAGES: Record<PageSlug, DefaultPage> = {
   about: {
     title: "About {{SITE_NAME}}",
-    description: "{{SITE_NAME}} brings All India and Telangana government job notifications in a clean, easy-to-read format.",
+    description: "{{SITE_NAME}} brings All India, Telangana and Andhra Pradesh government job notifications in a clean, easy-to-read format.",
     showDate: false,
     updated: "2026-12-05",
-    body: `{{SITE_NAME}} is a government job alert website for people preparing for and applying to public sector jobs in India. We cover **All India** recruitments (central government, banks, railways, defence and more) and **state** recruitments, with a special focus on **Telangana**.
+    body: `{{SITE_NAME}} is a government job alert website for people preparing for and applying to public sector jobs in India. We cover **All India** recruitments (central government, banks, railways, defence and more) and **state** recruitments, with a special focus on **Telangana** and **Andhra Pradesh**. Notifications from other states are grouped under **Other States**, and we will give more states their own pages over time.
 
 ## Why we built it
 

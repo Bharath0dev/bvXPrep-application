@@ -1,6 +1,9 @@
 // Client-safe helpers (no database imports) shared by pages, forms and the admin.
 export type PostType = "job" | "admit-card" | "result" | "answer-key";
-export type Scope = "all" | "all-india" | "telangana";
+// States that get their own pages. Every other state is grouped under "Other States" until it is promoted here.
+export const FEATURED_STATES = ["Telangana", "Andhra Pradesh"] as const;
+
+export type Scope = "all" | "all-india" | "telangana" | "andhra-pradesh" | "other-states";
 
 export const POST_TYPES: Record<
   PostType,
@@ -29,11 +32,18 @@ export const POST_TYPE_KEYS = Object.keys(POST_TYPES) as PostType[];
 // Order in which a recruitment normally progresses (used for timelines).
 export const STAGE_ORDER: PostType[] = ["job", "admit-card", "answer-key", "result"];
 
-export const SCOPES: { key: Scope; label: string }[] = [
+export const SCOPES: { key: Scope; label: string; state?: string }[] = [
   { key: "all", label: "All" },
   { key: "all-india", label: "All India" },
-  { key: "telangana", label: "Telangana" },
+  { key: "telangana", label: "Telangana", state: "Telangana" },
+  { key: "andhra-pradesh", label: "Andhra Pradesh", state: "Andhra Pradesh" },
+  { key: "other-states", label: "Other States" },
 ];
+
+/** The scope page that owns a state: Telangana and Andhra Pradesh have their own, any other state is "other-states". */
+export function scopeForState(state: string): Scope {
+  return SCOPES.find((s) => s.state === state)?.key ?? "other-states";
+}
 
 export function listingPath(t: PostType, scope: Scope = "all"): string {
   const base = POST_TYPES[t].base;
@@ -57,8 +67,7 @@ export function typeFromBase(base: string): PostType | null {
 
 export function listingTitle(t: PostType, scope: Scope): string {
   const p = POST_TYPES[t].plural;
-  if (t === "job") {
-    return scope === "all" ? "Government Job Notifications" : scope === "all-india" ? "All India Government Jobs" : "Telangana Government Jobs";
-  }
-  return scope === "all" ? p : scope === "all-india" ? `All India ${p}` : `Telangana ${p}`;
+  const label = SCOPES.find((s) => s.key === scope)?.label ?? "";
+  if (t === "job") return scope === "all" ? "Government Job Notifications" : `${label} Government Jobs`;
+  return scope === "all" ? p : `${label} ${p}`;
 }

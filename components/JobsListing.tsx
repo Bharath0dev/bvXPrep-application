@@ -5,7 +5,7 @@ import Pagination from "@/components/Pagination";
 import { countJobs, listDepartments, listJobs, type JobFilters } from "@/lib/jobs";
 import { EMPLOYMENT_TYPES, STATUS_LABELS, type JobStatus } from "@/lib/jobMeta";
 import { getOptions } from "@/lib/options";
-import { POST_TYPES, POST_TYPE_KEYS, SCOPES, listingPath, listingTitle, type PostType, type Scope } from "@/lib/postTypes";
+import { FEATURED_STATES, POST_TYPES, POST_TYPE_KEYS, SCOPES, listingPath, listingTitle, type PostType, type Scope } from "@/lib/postTypes";
 
 const PER_PAGE = 20;
 
@@ -29,11 +29,17 @@ export default async function JobsListing({
   const basePath = listingPath(postType, scope);
   const isJob = postType === "job";
   const options = await getOptions();
-  const showStateFilter = scope === "all";
+  const fixedState = SCOPES.find((s) => s.key === scope)?.state;
+  const showStateFilter = scope === "all" || scope === "other-states";
+  const isFeatured = (s: string) => (FEATURED_STATES as readonly string[]).includes(s);
+  // On "Other States" the state list leaves out the states that have their own pages.
+  const stateChoices = scope === "other-states" ? options.states.filter((s) => !isFeatured(s)) : options.states;
+  const stateParam = showStateFilter && sp.state && !(scope === "other-states" && isFeatured(sp.state)) ? sp.state : undefined;
   const filters: JobFilters = {
     postType,
-    type: scope === "all-india" ? "all-india" : scope === "telangana" ? "state" : undefined,
-    state: scope === "telangana" ? "Telangana" : showStateFilter ? sp.state || undefined : undefined,
+    type: scope === "all" ? undefined : scope === "all-india" ? "all-india" : "state",
+    state: fixedState ?? stateParam,
+    excludeStates: scope === "other-states" ? [...FEATURED_STATES] : undefined,
     q: sp.q || undefined,
     category: sp.category || undefined,
     ...(isJob && {
@@ -49,8 +55,8 @@ export default async function JobsListing({
   const totalPages = Math.max(1, Math.ceil(total / PER_PAGE));
   const page = Math.min(Math.max(1, Number(sp.page) || 1), totalPages);
   const jobs = await listJobs({ ...filters, sort, limit: PER_PAGE, offset: (page - 1) * PER_PAGE });
-  const activeFilters = [showStateFilter && sp.state, sp.category, isJob && sp.status, isJob && sp.education, isJob && sp.employment, isJob && sp.department, isJob && sort === "deadline" && sort].filter(Boolean).length;
-  const heading = showStateFilter && sp.state ? `${sp.state} ${POST_TYPES[postType].plural}` : listingTitle(postType, scope);
+  const activeFilters = [stateParam, sp.category, isJob && sp.status, isJob && sp.education, isJob && sp.employment, isJob && sp.department, isJob && sort === "deadline" && sort].filter(Boolean).length;
+  const heading = stateParam ? `${stateParam} ${POST_TYPES[postType].plural}` : listingTitle(postType, scope);
 
   return (
     <>
@@ -94,9 +100,9 @@ export default async function JobsListing({
         <input name="q" defaultValue={sp.q} placeholder="Search by name or organisation" className={`${field} sm:col-span-2 lg:col-span-3 xl:col-span-4`} />
         <FilterPanel activeCount={activeFilters}>
         {showStateFilter && (
-          <select name="state" defaultValue={sp.state ?? ""} className={field} aria-label="State">
+          <select name="state" defaultValue={stateParam ?? ""} className={field} aria-label="State">
             <option value="">All states</option>
-            {options.states.map((s) => <option key={s}>{s}</option>)}
+            {stateChoices.map((s) => <option key={s}>{s}</option>)}
           </select>
         )}
         <select name="category" defaultValue={sp.category ?? ""} className={field} aria-label="Category">
@@ -144,7 +150,7 @@ export default async function JobsListing({
           <Pagination
             page={page} totalPages={totalPages} basePath={basePath}
             params={{
-              state: showStateFilter ? sp.state : undefined, q: sp.q, category: sp.category,
+              state: stateParam, q: sp.q, category: sp.category,
               ...(isJob && { status: sp.status, education: sp.education, employment: sp.employment, department: sp.department, sort: sp.sort }),
             }}
           />

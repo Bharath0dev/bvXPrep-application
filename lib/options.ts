@@ -3,6 +3,7 @@ import { CACHE_TAGS } from "./cacheTags";
 import { CATEGORIES, STATES } from "./constants";
 import { pool } from "./db";
 import { EDUCATION_LEVELS } from "./jobMeta";
+import { FEATURED_STATES } from "./postTypes";
 
 export type OptionKind = "category" | "state" | "education";
 
@@ -15,8 +16,8 @@ export const OPTION_KINDS: { kind: OptionKind; title: string; hint: string }[] =
 // Used until a list is first customised, and as a fallback if the table is unavailable.
 const DEFAULTS: Record<OptionKind, readonly string[]> = { category: CATEGORIES, state: STATES, education: EDUCATION_LEVELS };
 
-// Code refers to these values directly (default category, the Telangana pages), so they cannot be renamed or removed.
-export const PROTECTED: Record<OptionKind, readonly string[]> = { category: ["Other"], state: ["Telangana"], education: [] };
+// Code refers to these values directly (default category, the Telangana and Andhra Pradesh pages), so they cannot be renamed or removed.
+export const PROTECTED: Record<OptionKind, readonly string[]> = { category: ["Other"], state: [...FEATURED_STATES], education: [] };
 
 export type Options = { categories: string[]; states: string[]; education: string[] };
 

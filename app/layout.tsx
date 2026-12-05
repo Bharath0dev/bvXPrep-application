@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: `${SITE_NAME} – Government Job Alerts`, template: `%s | ${SITE_NAME}` },
   description:
-    "Latest All India and Telangana government job notifications with clear summaries, last dates and official links.",
+    "Latest All India, Telangana and Andhra Pradesh government job notifications with clear summaries, last dates and official links.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
